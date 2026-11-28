@@ -22,6 +22,6 @@ describe('AWS Signature Version 4 (GET object)', () => {
 
   it('dates and paths', () => {
     expect(amzDate(new Date('2026-11-13T09:05:07.123Z'))).toBe('20261113T090507Z')
-    expect(encodePath('/anthro-collect-photos/practice/ab cd/front.jpg')).toBe('/anthro-collect-photos/practice/ab%20cd/front.jpg')
+    expect(encodePath('/data-collector-photos/practice/ab cd/front.jpg')).toBe('/data-collector-photos/practice/ab%20cd/front.jpg')
   })
 })

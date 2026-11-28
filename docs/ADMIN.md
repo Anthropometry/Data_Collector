@@ -139,7 +139,7 @@ This happens once, after IRB approval; there is no button in the app.
    It must return one row with `collection_open = true`, `consent_version = v1` and your id in
    `updated_by`.
 3. **Practice images.** Practice signatures (and later photos) are stored under the `practice/`
-   folder. In Cloudflare → R2 → each bucket (`anthro-collect-signatures`, `anthro-collect-photos`)
+   folder. In Cloudflare → R2 → each bucket (`data-collector-signatures`, `data-collector-photos`)
    → Settings → **Object lifecycle rules** → Add rule:
    - prefix `practice/`;
    - delete objects 1 day after upload.
@@ -181,13 +181,13 @@ project folder syncs to OneDrive and GitHub); the script refuses anything else.
 One-time setup:
 1. Make a local folder, e.g. `C:\anthro-data`.
 2. Cloudflare → **R2** → **Manage R2 API Tokens** → **Create API token**: permission **Object Read
-   only**, bucket **anthro-collect-photos** only. Copy the **Access Key ID**, the **Secret Access Key**
+   only**, bucket **data-collector-photos** only. Copy the **Access Key ID**, the **Secret Access Key**
    and your **Account ID** (shown once).
 3. Supabase → Project Settings → **API Keys** → copy the **secret** key.
 4. In `C:\anthro-data`, create a file named `.env.admin` with (your values, typed by you):
 
    ```
-   SUPABASE_URL=https://vafxojfaylrlgupvahdo.supabase.co
+   SUPABASE_URL=https://axnhevrcbdsaycvsaskt.supabase.co
    SUPABASE_SECRET_KEY=...
    R2_ACCOUNT_ID=...
    R2_ACCESS_KEY_ID=...

@@ -1,4 +1,10 @@
-# Anthro Collect — start here
+# Anthro Collect, Practice Set 2 (Data_Collector) — start here
+
+**This repository is Practice Set 2** (`specs/F9-practice-set2.md`, approved by Ryan 28 Nov 2026): a
+separate copy of Anthro Collect with its own Worker (`data-collector`), R2 buckets
+(`data-collector-photos`, `data-collector-signatures`) and Supabase project (`axnhevrcbdsaycvsaskt`).
+Adults only; BodyM pose front, side and back; an on-phone outline mask and a face-hidden photo per
+view. The main app lives in `Anthropometry/AnthropometryDC` and is never changed from here.
 
 Anthro Collect is a **student research project at Ashesi University**: a free-to-run field app
 that lets tailors and field agents in Ghana record consent, tape measurements and face-blurred
