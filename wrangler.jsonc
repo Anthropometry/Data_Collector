@@ -20,6 +20,6 @@
   // Public values only (the publishable key is safe to ship). Never put the secret key here.
   "vars": {
     "SUPABASE_URL": "https://axnhevrcbdsaycvsaskt.supabase.co",
-    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_SET2_KEY_FROM_RYAN"
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_eBXgaXurUk5MFJamSOP20A_dxAi2fUp"
   }
 }
