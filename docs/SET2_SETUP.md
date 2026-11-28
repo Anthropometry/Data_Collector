@@ -104,6 +104,6 @@ Names used everywhere:
 ## Checklist
 
 - [ ] A1 production gate · [ ] A2 main protected · [ ] A3 three variables
-- [ ] B1 publishable key sent · [ ] B2 migrations pushed · [ ] B3 auth settings · [ ] B4 hook · [ ] B5 guard secret made
+- [x] B1 publishable key sent · [x] B2 migrations pushed · [ ] B3 auth settings · [ ] B4 hook · [ ] B5 guard secret made
 - [ ] C1 two buckets · [ ] C2 API token + account ID · [ ] C3 Turnstile widget
 - [ ] D1 settings PR merged · [ ] D2 secrets + first deploy, health OK · [ ] D3 Worker secret · [ ] D4 CAPTCHA on · [ ] D5 admin · [ ] D6 phone check
