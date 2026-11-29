@@ -555,6 +555,8 @@ export default function App() {
       fresh = false,
     ) => {
       if (!fieldDb || !profile) return
+      // A consent just made: its record started now (the server keeps its own time too).
+      if (fresh && !startedAt.current.has(m.participantId)) startedAt.current.set(m.participantId, new Date().toISOString())
       let draft = await loadDraft(fieldDb, m.participantId)
       if (!draft) {
         // Measured before on another visit: start from what the server has (own participants only).
@@ -580,12 +582,17 @@ export default function App() {
     fromFinish: boolean
     saved: ViewName[]
     typedHeightCm: number | null
+    consentAt: string | null
   } | null>(null)
-  const openPhotos = useCallback(async (p: { participantId: string }, fromFinish: boolean) => {
+  // F10: when each participant's record was started (consent), for the gallery photo date check.
+  const startedAt = useRef(new Map<string, string>())
+  const openPhotos = useCallback(async (p: { participantId: string; createdAt?: string }, fromFinish: boolean) => {
     const draft = fieldDb ? await fieldDb.drafts.get(p.participantId).catch(() => undefined) : undefined
     const t = entryTenths(draft?.entries.height)
     const saved = fieldDb ? await viewsOnPhone(fieldDb, p.participantId).catch(() => []) : []
-    setPhotographing({ participantId: p.participantId, fromFinish, saved, typedHeightCm: t === null ? null : t / 10 })
+    const job = fieldDb ? await fieldDb.jobs.get(p.participantId).catch(() => undefined) : undefined
+    const consentAt = p.createdAt ?? job?.createdAt ?? startedAt.current.get(p.participantId) ?? null
+    setPhotographing({ participantId: p.participantId, fromFinish, saved, typedHeightCm: t === null ? null : t / 10, consentAt })
     setView('photos')
   }, [])
 
@@ -745,6 +752,7 @@ export default function App() {
             fromFinish={photographing.fromFinish}
             saved={photographing.saved}
             typedHeightCm={photographing.typedHeightCm}
+            consentAt={photographing.consentAt}
             save={async (shot) => {
               await saveView(fieldDb, { collectorId: profile.id, participantId: photographing.participantId, phoneModel: lastCheck?.phoneModel ?? null }, shot)
               bump()
@@ -798,7 +806,7 @@ export default function App() {
               weightOk: r.weightOk === true,
             })
           }
-          onPhotos={(r) => void openPhotos({ participantId: r.id }, false)}
+          onPhotos={(r) => void openPhotos({ participantId: r.id, createdAt: r.createdAt }, false)}
           onShow={(r) => void openShowScreen(r.id, { shownCount: r.shownCount ?? 0, closed: r.closed === true }, r.viewsDone ?? 0)}
         />
       }

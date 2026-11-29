@@ -10,4 +10,6 @@ const from = join(root, 'node_modules', '@mediapipe', 'tasks-vision', 'wasm')
 const to = join(root, 'public', 'mediapipe')
 mkdirSync(to, { recursive: true })
 for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) copyFileSync(join(from, f), join(to, f))
+// F10: the HEIC → JPEG converter for gallery photos, served and saved with the camera files.
+copyFileSync(join(root, 'node_modules', 'heic2any', 'dist', 'heic2any.min.js'), join(to, 'heic2any.min.js'))
 console.log('MediaPipe runtime copied to public/mediapipe/')

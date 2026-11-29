@@ -19,7 +19,7 @@ describe('camera tools: one-time download', () => {
     expect(await prepareCameraFiles(true, async () => cache, fetchFn, (d) => progress.push(d))).toBe('ready')
     expect(fetchFn).toHaveBeenCalledTimes(CAMERA_FILES.length)
     expect([...stored].sort()).toEqual([...CAMERA_FILES].sort())
-    expect(progress).toEqual([0, 1, 2, 3, 4])
+    expect(progress).toEqual([0, 1, 2, 3, 4, 5]) // F10: + the HEIC converter
     expect(CAMERA_FILES.every((f) => f.startsWith('/'))).toBe(true) // self-hosted, never Google
   })
 
