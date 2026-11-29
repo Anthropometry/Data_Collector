@@ -32,6 +32,8 @@ export interface PracticeRow {
   sex?: 'female' | 'male' | null
   /** F6: front and side photos in (on the server, or done on this phone and waiting). */
   photosDone?: boolean
+  /** F9: views saved on the server (front, side, back). */
+  viewsDone?: number
   /** F5 Amendment C: age range once recorded. */
   ageRange?: string | null
 }

@@ -69,7 +69,7 @@ const MAX_SIDE = 1600
 const MAX_BYTES = 4 * 1024 * 1024
 const DETECT_SIZE = 256
 
-function toJpeg(c: HTMLCanvasElement, quality: number): Promise<Uint8Array> {
+export function toJpeg(c: HTMLCanvasElement, quality: number): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     c.toBlob(
       (blob) => {
@@ -83,7 +83,7 @@ function toJpeg(c: HTMLCanvasElement, quality: number): Promise<Uint8Array> {
 }
 
 /** Faces anywhere in the frame: each overlapping tile is enlarged for the detector, boxes mapped back. */
-async function facesEverywhere(canvas: HTMLCanvasElement, detect: Detector): Promise<Box[]> {
+export async function facesEverywhere(canvas: HTMLCanvasElement, detect: Detector): Promise<Box[]> {
   const found: Box[] = []
   const crop = document.createElement('canvas')
   crop.width = DETECT_SIZE

@@ -10,6 +10,7 @@ import type { Language } from './profile'
 import type { AgeGroup } from './practice'
 import type { MeasureDraft, MeasureOp } from './measureQueue'
 import type { PhotoDone, QueuedPhoto } from './photoQueue'
+import type { QueuedView } from './viewQueue'
 import { noReport, type Reporter, type SyncIssue } from './sync'
 
 export type SignatureSlot = 'participant' | 'guardian' | 'assent'
@@ -54,6 +55,8 @@ export class FieldDb extends Dexie {
   photoDone!: Table<PhotoDone, string>
   /** F7: participants whose sending keeps failing (never deletes anything else). */
   issues!: Table<SyncIssue, string>
+  /** F9: views (mask + face-hidden photo) waiting to upload. */
+  views!: Table<QueuedView, string>
   constructor(name = 'anthro-collect') {
     super(name)
     this.version(1).stores({ jobs: 'participantId, collectorId, createdAt' })
@@ -76,6 +79,15 @@ export class FieldDb extends Dexie {
       photos: 'key, collectorId, participantId',
       photoDone: 'participantId, collectorId',
       issues: 'key, collectorId, participantId',
+    })
+    this.version(5).stores({
+      jobs: 'participantId, collectorId, createdAt',
+      drafts: 'participantId, collectorId',
+      ops: '++seq, collectorId, participantId',
+      photos: 'key, collectorId, participantId',
+      photoDone: 'participantId, collectorId',
+      issues: 'key, collectorId, participantId',
+      views: 'key, collectorId, participantId',
     })
   }
 }

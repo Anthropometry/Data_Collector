@@ -94,6 +94,8 @@ export async function syncSummary(db: FieldDb, collectorId: string): Promise<Syn
   const photos = await db.photos.where('collectorId').equals(collectorId).toArray()
   const done = await db.photoDone.where('collectorId').equals(collectorId).toArray()
   const issues = await db.issues.where('collectorId').equals(collectorId).toArray()
+  // F9: views (mask + face-hidden photo) count as photos for the collector.
+  const views = db.views ? await db.views.where('collectorId').equals(collectorId).toArray() : []
 
   const by = new Map<string, Set<SyncKind>>()
   const add = (id: string, k: SyncKind) => by.set(id, (by.get(id) ?? new Set()).add(k))
@@ -101,8 +103,10 @@ export async function syncSummary(db: FieldDb, collectorId: string): Promise<Syn
   ops.forEach((o) => add(o.participantId, 'measurement'))
   photos.forEach((p) => add(p.participantId, 'photo'))
   done.forEach((d) => add(d.participantId, 'photo'))
+  views.forEach((v) => add(v.participantId, 'photo'))
 
   let bytes = photos.reduce((a, p) => a + (p.jpeg?.byteLength ?? 0), 0)
+  for (const v of views) bytes += (v.maskSent ? 0 : (v.mask?.byteLength ?? 0)) + (v.photoSent ? 0 : (v.photo?.byteLength ?? 0))
   for (const j of jobs) for (const s of Object.values(j.signatures)) bytes += s?.byteLength ?? 0
 
   const participants = [...by.entries()].map(([participantId, kinds]) => {
@@ -113,7 +117,7 @@ export async function syncSummary(db: FieldDb, collectorId: string): Promise<Syn
   return {
     consents: jobs.length,
     measurements: ops.length,
-    photos: photos.length + done.length,
+    photos: photos.length + done.length + views.length,
     bytes,
     stuck: participants.filter((p) => p.stuck).length,
     participants,

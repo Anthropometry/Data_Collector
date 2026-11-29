@@ -78,7 +78,8 @@ export async function listMine(client: SupabaseClient, practice: boolean): Promi
     measured: r.measured === true,
     intimateOk: r.intimate_ok === true,
     weightOk: r.weight_ok === true,
-    photosDone: r.photos_done === true,
+    photosDone: r.photos_done === true || Number(r.views_done ?? 0) >= 3,
+    viewsDone: Number(r.views_done ?? 0),
     sex: (r.sex as 'female' | 'male' | null) ?? null,
     ageRange: (r.age_range as string | null) ?? null,
   }))
