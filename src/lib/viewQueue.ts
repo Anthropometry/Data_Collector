@@ -3,7 +3,9 @@
  * view (front, side, back); a retake replaces it. Only views made by captureView (isSafeView: face
  * filled, mask clean) can be queued: an unblurred frame can never get here.
  * Sending order per view: mask through the Worker, photo through the Worker, then the `views` row.
- * The view is removed from the phone only after the server confirmed all three (POLICY §12).
+ * F9d: after the server confirmed all three, the view stays on the phone (`rowSent`, no longer
+ * waiting) so the participant can be shown it, until Close and save removes it (src/lib/showQueue.ts).
+ * A view of a participant already closed on this phone is removed as soon as it is sent.
  */
 import type { FieldDb } from './consentQueue'
 import { isSafeView, type SafeView } from './set2/captureView'
@@ -41,6 +43,8 @@ export interface QueuedView extends ViewMeta {
   photo: Uint8Array
   maskSent: boolean
   photoSent: boolean
+  /** F9d: the server has the row too; kept only for Show the participant (older rows lack it). */
+  rowSent?: boolean
 }
 
 export interface ViewApi {
@@ -98,7 +102,7 @@ export async function saveView(db: FieldDb, who: { collectorId: string; particip
   await db.views.put(row)
 }
 
-/** Which views of a participant are on this phone (for the screens). */
+/** Which views of a participant are on this phone, sent or not (for the screens). */
 export async function viewsOnPhone(db: FieldDb, participantId: string): Promise<ViewName[]> {
   return (await db.views.where('participantId').equals(participantId).toArray()).map((r) => r.view)
 }
@@ -142,7 +146,7 @@ export async function flushViews(db: FieldDb, collectorId: string, api: ViewApi,
   const failed = new Set<string>(skip)
   const okFor = new Set<string>()
   for (const r of await db.views.where('collectorId').equals(collectorId).toArray()) {
-    if (failed.has(r.participantId)) continue
+    if (failed.has(r.participantId) || r.rowSent) continue
     try {
       if (!r.maskSent) {
         await api.upload(r.participantId, r.view, 'mask', r.mask)
@@ -153,7 +157,8 @@ export async function flushViews(db: FieldDb, collectorId: string, api: ViewApi,
         await mark(db, r, { photoSent: true })
       }
       await api.saveRow(r.participantId, r.view, meta(r))
-      await mark(db, r, 'delete')
+      const closed = !!(await db.shows?.get(r.participantId))?.closedAt
+      await mark(db, r, closed ? 'delete' : { rowSent: true })
       okFor.add(r.participantId)
       sent++
     } catch (e) {

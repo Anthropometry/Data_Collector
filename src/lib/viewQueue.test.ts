@@ -105,12 +105,24 @@ describe('F9 views on the phone', () => {
 })
 
 describe('F9 sending views', () => {
-  it('mask, then photo, then row; removed from the phone only after all three', async () => {
+  it('mask, then photo, then row; then kept only to show the participant (not waiting, not sent again)', async () => {
     db = new FieldDb('t-views-5')
     await saveView(db, who('p1'), await shot('back'))
     const { a, calls } = api()
     expect(await flushViews(db, 'me', a)).toBe(1)
     expect(calls).toEqual(['mask:p1:back', 'photo:p1:back', 'row:p1:back'])
+    expect(await db.views.get('p1:back')).toMatchObject({ rowSent: true })
+    expect((await syncSummary(db, 'me')).photos).toBe(0)
+    const again = api()
+    expect(await flushViews(db, 'me', again.a)).toBe(0)
+    expect(again.calls).toEqual([])
+  })
+
+  it('DENY: a view of a participant already closed on this phone is removed as soon as it is sent', async () => {
+    db = new FieldDb('t-views-5b')
+    await saveView(db, who('p1'), await shot('back'))
+    await db.shows.put({ participantId: 'p1', collectorId: 'me', card: null, shownCount: 0, sentCount: 0, closedAt: 'x' })
+    await flushViews(db, 'me', api().a)
     expect(await db.views.count()).toBe(0)
   })
 
@@ -125,7 +137,7 @@ describe('F9 sending views', () => {
     const second = api()
     await flushViews(db, 'me', second.a)
     expect(second.calls).toEqual(['row:p1:back'])
-    expect(await db.views.count()).toBe(0)
+    expect(await db.views.get('p1:back')).toMatchObject({ rowSent: true })
   })
 
   it('a participant skipped (consent or measurements not arrived) is left for later; others go', async () => {

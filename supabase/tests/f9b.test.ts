@@ -264,7 +264,10 @@ describe('F9b Show the participant and Close and save', () => {
     await as(A, `update public.participants set closed_at = now() where id = $1`, [p])
     await expect(as(A, `update public.participants set shown_count = 1 where id = $1`, [p])).rejects.toThrow(/record is closed/)
     await expect(as(A, `update public.participants set closed_at = null where id = $1`, [p])).rejects.toThrow(/already closed/)
-    await expect(as(A, `update public.views set zoom = 2 where participant_id = $1 and view = 'front'`, [p])).rejects.toThrow(/record is closed/)
+    // F9d: once closed the collector can't even see the views, so a retake changes nothing.
+    await as(A, `update public.views set zoom = 2 where participant_id = $1 and view = 'front'`, [p]).catch(() => undefined)
+    const { rows } = await db.query<{ zoom: string }>(`select zoom::text from public.views where participant_id = $1 and view = 'front'`, [p])
+    expect(Number(rows[0].zoom)).toBe(1.5)
   })
 
   it("DENY: another collector can't open or close my participant", async () => {

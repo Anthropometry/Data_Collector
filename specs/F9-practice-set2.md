@@ -220,7 +220,7 @@ Phone improvements:
 
 | Where | Fields | When |
 | --- | --- | --- |
-| Dexie `views` (phone) | participant, view, mask PNG, face-hidden JPEG, body points, A4 points, pitch, roll, zoom, tool name + version, `head_outline_ok` | At Use; deleted after the server confirms both files |
+| Dexie `views` (phone) | participant, view, mask PNG, face-hidden JPEG, body points, A4 points, pitch, roll, zoom, tool name + version, `head_outline_ok` | At Use; after the server confirms both files and the row, kept (not waiting) until **Close and save**, then deleted (Ryan, 29 Nov) |
 | R2 (Set 2 bucket) | `practice/<participant_id>/<view>_mask.png` (PNG, max 1 MB); `practice/<participant_id>/<view>_photo.jpg` (JPEG, max 4 MB) | Upload |
 | Supabase `views` | `participant_id`, `view` (front/side/back), `width`, `height`, `body_points` (JSON), `a4_points` (JSON), `pitch`, `roll`, `zoom`, `tool`, `tool_version`, `head_outline_ok`, `faces_detected`, `taken_at`; **no image, no name** | After both uploads are confirmed |
 | Supabase `participants` | `shown_count` (0–2), `closed_at` | Show the participant / Close and save |

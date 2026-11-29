@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Button, Choice, ErrorText, ModeBanner, Page, Title } from '../components/ui'
 import { BodyMPose } from '../components/BodyMPose'
+import { StepBar } from '../components/StepBar'
 import type { CameraEnv } from '../cameraEnv'
 import { CAMERA_DOWNLOAD_MB } from '../lib/cameraFiles'
 import { FRAME_ASPECT, ZOOM } from '../lib/blur'
@@ -250,6 +251,7 @@ export function ViewFlow({ env, fromFinish = false, saved = [], typedHeightCm, s
   return (
     <Page>
       <ModeBanner real={false} />
+      {step !== 'camera' && <StepBar at="photos" />}
       {step === 'ask' && (
         <>
           <Title>Measurements saved</Title>

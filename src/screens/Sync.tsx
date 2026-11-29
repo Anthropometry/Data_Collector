@@ -15,7 +15,7 @@ export interface SyncScreenProps {
   onBack: () => void
 }
 
-const KIND: Record<SyncKind, string> = { consent: 'consent', measurement: 'measurements', photo: 'photos' }
+const KIND: Record<SyncKind, string> = { consent: 'consent', measurement: 'measurements', photo: 'photos', show: 'show and close' }
 
 export const showMb = (bytes: number) => (bytes < 100_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`)
 
@@ -39,7 +39,7 @@ export function SyncScreen({ online, load, lastSentAt, sendNow, onBack }: SyncSc
   useEffect(reload, [reload])
 
   const s = data?.summary
-  const total = s ? s.consents + s.measurements + s.photos : 0
+  const total = s ? s.consents + s.measurements + s.photos + s.shows : 0
   return (
     <Page>
       <OfflineBanner online={online} />
@@ -56,6 +56,7 @@ export function SyncScreen({ online, load, lastSentAt, sendNow, onBack }: SyncSc
             <li>Consents: {s.consents}</li>
             <li>Measurement changes: {s.measurements}</li>
             <li>Photos: {s.photos}</li>
+            {s.shows > 0 && <li>Show and close: {s.shows}</li>}
             <li className="text-sm text-slate-600">About {showMb(s.bytes)} still to send.</li>
           </ul>
           {s.stuck > 0 && (

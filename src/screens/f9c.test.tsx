@@ -256,7 +256,7 @@ describe('F9 review', () => {
 describe('list (F9)', () => {
   const row = (over: Partial<PracticeRow>): PracticeRow => ({ id: 'a', practiceNo: 1, ageGroup: 'adult', status: 'draft', createdAt: '2026-11-09T09:00:00Z', waiting: false, hasConsent: true, ...over })
 
-  it('Photos only for measured participants without all three views; Complete has none', async () => {
+  it('Photos only for measured participants without all three views; all three in has none', async () => {
     const onPhotos = vi.fn()
     render(
       <PracticeList
@@ -273,7 +273,7 @@ describe('list (F9)', () => {
     fireEvent.click(within(b).getByRole('button', { name: 'Photos' }))
     expect(onPhotos).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }))
     const c = screen.getByRole('listitem', { name: 'Practice P-0003' })
-    within(c).getByText(/Complete/)
+    within(c).getByText(/Photos done · show the participant/)
     expect(within(c).queryByRole('button', { name: 'Photos' })).toBeNull()
   })
 })

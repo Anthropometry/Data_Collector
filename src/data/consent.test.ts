@@ -98,7 +98,7 @@ describe('lists and withdrawal', () => {
   it('listMine maps rows and never includes a name', async () => {
     const { client } = fakeClient({ rpc: [{ id: 'a', practice_no: 2, age_group: 'child', status: 'draft', receipt_code: 'R7K2MPQ', created_at: 'x', has_consent: true }] })
     expect(await listMine(client, true)).toEqual([
-      { id: 'a', practiceNo: 2, ageGroup: 'child', status: 'draft', createdAt: 'x', waiting: false, receiptCode: 'R7K2MPQ', hasConsent: true, measured: false, intimateOk: false, weightOk: false, photosDone: false, viewsDone: 0, sex: null, ageRange: null },
+      { id: 'a', practiceNo: 2, ageGroup: 'child', status: 'draft', createdAt: 'x', waiting: false, receiptCode: 'R7K2MPQ', hasConsent: true, measured: false, intimateOk: false, weightOk: false, photosDone: false, viewsDone: 0, shownCount: 0, closed: false, sex: null, ageRange: null },
     ])
   })
 
