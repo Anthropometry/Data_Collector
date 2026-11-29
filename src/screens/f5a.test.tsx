@@ -58,9 +58,10 @@ async function measureHeight() {
   await waitFor(() => screen.getByRole('heading', { name: 'What do you think your height is?' }))
   fireEvent.click(btn("Doesn't know"))
   await waitFor(() => screen.getByRole('heading', { name: 'Height' }))
-  press('6', '5', '.', '2') // above the 100 cm wall mark (F9)
+  fireEvent.click(btn('Steel tape'))
+  press('1', '6', '5', '.', '2')
   fireEvent.click(btn('Save reading, measure again'))
-  press('6', '5', '.', '4')
+  press('1', '6', '5', '.', '4')
   fireEvent.click(btn('Next'))
 }
 
