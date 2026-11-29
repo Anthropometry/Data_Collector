@@ -10,6 +10,9 @@
  * then this removes that participant's images from both private buckets (F4).
  * DELETE /api/practice/<id> (owner): removes a practice participant's images, then the participant.
  * Practice images live under `practice/<id>/…` so they can all be cleared at Gate B (docs/ADMIN.md).
+ * F9 (Practice Set 2): PUT /api/views/<id>/<front|side|back>/<mask|photo> stores the outline mask
+ * (PNG, ≤ 1 MB) as `<view>_mask.png` and the face-hidden photo (JPEG, ≤ 4 MB) as `<view>_photo.jpg`.
+ * There is no read route: nobody reads masks or photos back through the app.
  */
 
 import { handleLogin } from './login'
@@ -50,6 +53,27 @@ export const UPLOAD_RULES: Record<Kind, UploadRule> = {
     maxBytes: 512 * 1024,
     magic: [0x89, 0x50, 0x4e, 0x47],
     bucket: (env) => env.SIGNATURES,
+  },
+}
+
+/** F9 views: one rule per file of a view; the view names are fixed. */
+export const VIEW_NAMES = ['front', 'side', 'back'] as const
+export const VIEW_RULES: Record<'mask' | 'photo', UploadRule> = {
+  mask: {
+    slots: VIEW_NAMES,
+    contentType: 'image/png',
+    ext: 'png',
+    maxBytes: 1024 * 1024,
+    magic: [0x89, 0x50, 0x4e, 0x47],
+    bucket: (env) => env.PHOTOS,
+  },
+  photo: {
+    slots: VIEW_NAMES,
+    contentType: 'image/jpeg',
+    ext: 'jpg',
+    maxBytes: 4 * 1024 * 1024,
+    magic: [0xff, 0xd8, 0xff],
+    bucket: (env) => env.PHOTOS,
   },
 }
 
@@ -99,11 +123,12 @@ export const folderFor = (participantId: string, isPractice: boolean) =>
 async function handleUpload(
   request: Request,
   env: Env,
-  kind: Kind,
+  kind: Kind | 'views',
   participantId: string,
   slot: string,
+  part?: 'mask' | 'photo',
 ): Promise<Response> {
-  const rule = UPLOAD_RULES[kind]
+  const rule = kind === 'views' ? VIEW_RULES[part!] : UPLOAD_RULES[kind]
   if (!UUID.test(participantId) || !rule.slots.includes(slot)) {
     return json(404, { error: 'not_found' })
   }
@@ -131,9 +156,10 @@ async function handleUpload(
 
   // Fixed key per slot: a retried upload overwrites instead of duplicating.
   // F6: photos only after the measurements are finished (every photo has its ground truth).
-  if (kind === 'photos' && !owned.measured) return json(409, { error: 'measurements_not_finished' })
+  if ((kind === 'photos' || kind === 'views') && !owned.measured) return json(409, { error: 'measurements_not_finished' })
 
-  const key = `${folderFor(participantId, owned.isPractice)}${slot}.${rule.ext}`
+  const name = kind === 'views' ? `${slot}_${part}` : slot
+  const key = `${folderFor(participantId, owned.isPractice)}${name}.${rule.ext}`
   await rule.bucket(env).put(key, body, {
     httpMetadata: { contentType: rule.contentType },
     customMetadata: { uploadedBy: userId, uploadedAt: new Date().toISOString() },
@@ -255,6 +281,12 @@ export default {
     if (pathname === '/api/withdraw') return handleWithdraw(request, env)
     const practice = pathname.match(/^\/api\/practice\/([^/]+)$/)
     if (practice) return handlePracticeDelete(request, env, practice[1])
+
+    const v = pathname.match(/^\/api\/views\/([^/]+)\/([^/]+)\/(mask|photo)$/)
+    if (v) {
+      if (request.method !== 'PUT') return json(405, { error: 'method_not_allowed' })
+      return handleUpload(request, env, 'views', v[1], v[2], v[3] as 'mask' | 'photo')
+    }
 
     const m = pathname.match(/^\/api\/(photos|signatures)\/([^/]+)\/([^/]+)$/)
     if (m) {
