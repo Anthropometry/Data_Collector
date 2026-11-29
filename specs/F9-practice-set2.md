@@ -172,6 +172,9 @@ erode/dilate, low-resolution upscaling) so the model copes with phone masks.
   (masking tape at exactly 100 cm from the floor, measured with the cloth tape), measures from the
   mark to a straight edge on the head and types that; the app adds 100 and stores
   `height_method = wall_100`. Two readings, as in F5.
+- **Amendment (Ryan, 29 Nov):** the collector is asked each time how height is measured: **Steel tape**
+  (from the floor, in the collector's unit, `steel_tape`) or **Wall mark + cloth tape** (as above,
+  `wall_100`). Nothing is preselected; no reading until one is chosen.
 - The A4 scale is a **cross-check**: the app warns when the height from the mask and A4 differs from
   the typed height by more than 3 cm ("Measure the height again").
 - **No A4 found:** if the sheet isn't in the photo or can't be tapped, the collector taps **No A4

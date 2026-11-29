@@ -3,7 +3,7 @@ import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactN
 export function Page({ children }: { children: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-full max-w-md flex-col gap-5 px-4 py-6 text-slate-900">
-      <p className="text-sm font-medium uppercase tracking-wide text-brand">Ashesi University · Student research project</p>
+      <p className="text-sm font-medium uppercase tracking-wide text-brand-dark">Ashesi University · Student research project</p>
       {children}
     </main>
   )
@@ -20,13 +20,13 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' }) {
   const look = {
     primary: 'bg-brand text-white',
-    secondary: 'border-2 border-brand text-brand bg-white',
+    secondary: 'border-2 border-brand text-brand-dark bg-white',
     danger: 'bg-red-700 text-white',
   }[variant]
   return (
     <button
       type="button"
-      className={`w-full rounded-xl py-4 text-lg font-semibold disabled:opacity-50 ${look} ${className}`}
+      className={`min-h-14 w-full rounded-xl py-4 text-lg font-semibold disabled:opacity-50 ${look} ${className}`}
       {...props}
     />
   )
@@ -42,7 +42,7 @@ export function Field({ label, hint, ...props }: InputHTMLAttributes<HTMLInputEl
       <input
         id={id}
         aria-describedby={hint ? `${id}-hint` : undefined}
-        className="rounded-xl border-2 border-slate-300 px-3 py-3 text-lg focus:border-brand focus:outline-none"
+        className="rounded-xl border-2 border-slate-300 bg-white px-3 py-3 text-lg focus:border-brand focus:outline-none"
         {...props}
       />
       {hint && (
@@ -116,7 +116,7 @@ export function Choice({ chosen, children, onClick }: { chosen: boolean; childre
       type="button"
       aria-pressed={chosen}
       onClick={onClick}
-      className={`w-full rounded-xl border-2 py-4 text-lg font-semibold ${chosen ? 'border-brand bg-brand text-white' : 'border-slate-300 bg-white text-slate-900'}`}
+      className={`min-h-14 w-full rounded-xl border-2 py-4 text-lg font-semibold ${chosen ? 'border-brand bg-brand text-white' : 'border-slate-300 bg-white text-slate-900'}`}
     >
       {children}
     </button>

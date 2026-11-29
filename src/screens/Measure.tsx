@@ -29,6 +29,7 @@ import {
 import type { About, Clothing, Entry, HeightMethod, MeasureDraft, SkipReason, Weight } from '../lib/measureQueue'
 import { BodyFigure } from '../components/BodyFigure'
 import { ReadingPad } from '../components/ReadingPad'
+import { useScreenOn } from '../lib/wakeLock'
 import { Button, Choice, ErrorText, Field, ModeBanner, Page, Title } from '../components/ui'
 
 export interface MeasureStore {
@@ -141,6 +142,7 @@ function About_({ draft, onSaved, onBack }: { draft: MeasureDraft; onSaved: (a: 
 }
 
 export function MeasureFlow({ draft: initial, unit, store, onDone, onBack, now = () => new Date() }: MeasureFlowProps) {
+  useScreenOn()
   const [draft, setDraft] = useState(initial)
   const started = Object.keys(initial.entries).length > 0
   const [step, setStep] = useState<Step>(!initial.about ? 'about' : started ? 'summary' : 'intro')
@@ -193,7 +195,9 @@ export function MeasureFlow({ draft: initial, unit, store, onDone, onBack, now =
     readingsNow.current = v
     setReadingsState(v)
   }
-  const [method, setMethod] = useState<HeightMethod>('steel_tape')
+  // F9 (Ryan, 29 Nov): the collector says how height is measured each time: steel tape, or the
+  // 100 cm wall mark with the cloth tape. Nothing is chosen for them; no reading until they choose.
+  const [method, setMethod] = useState<HeightMethod | null>(null)
   const [hair, setHair] = useState(false)
   const [prompt, setPrompt] = useState<Prompt>(null)
   const [pendingEntry, setPendingEntry] = useState<Entry | null>(null)
@@ -207,7 +211,7 @@ export function MeasureFlow({ draft: initial, unit, store, onDone, onBack, now =
     setIndex(i)
     setReadings([])
     setPad('')
-    setMethod(e?.heightMethod ?? 'steel_tape')
+    setMethod(e?.heightMethod ?? null)
     setHair(e?.hairAddsHeight ?? false)
     setPrompt(null)
     setPendingEntry(null)
@@ -232,6 +236,7 @@ export function MeasureFlow({ draft: initial, unit, store, onDone, onBack, now =
 
   const unitHere: Unit = code === 'height' && method === 'wall_100' ? 'cm' : unit
   const add = code === 'height' && method === 'wall_100' ? 1000 : 0
+  const needMethod = code === 'height' && method === null
   const double = code ? DOUBLE.has(code) : false
   const needed = double ? (readings.length >= 2 && needsThird(readings.map((r) => readingTenths(r, unitHere)! + add)) ? 3 : 2) : 1
 
@@ -522,16 +527,21 @@ export function MeasureFlow({ draft: initial, unit, store, onDone, onBack, now =
 
           {code === 'height' && readings.length === 0 && (
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 text-sm font-semibold">How</legend>
+              <legend className="mb-1 font-semibold">How are you measuring the height?</legend>
               <div className="grid grid-cols-2 gap-2">
                 <Choice chosen={method === 'steel_tape'} onClick={() => setMethod('steel_tape')}>
                   Steel tape
                 </Choice>
                 <Choice chosen={method === 'wall_100'} onClick={() => setMethod('wall_100')}>
-                  100 cm wall mark
+                  Wall mark + cloth tape
                 </Choice>
               </div>
-              {method === 'wall_100' && <p className="text-sm text-slate-600">Measure from the 100 cm mark up to the head, in cm. The app adds 100.</p>}
+              {method === 'steel_tape' && <p className="text-sm text-slate-600">Measure from the floor up to a straight edge on the head.</p>}
+              {method === 'wall_100' && (
+                <p className="text-sm text-slate-600">
+                  Measure with the cloth tape from the 100 cm wall mark up to a straight edge on the head, in cm. The app adds 100.
+                </p>
+              )}
               <label className="flex items-center gap-3">
                 <input type="checkbox" className="h-5 w-5" checked={hair} onChange={(e) => setHair(e.target.checked)} />
                 Hair or headwear may add height
@@ -592,10 +602,18 @@ export function MeasureFlow({ draft: initial, unit, store, onDone, onBack, now =
                   The two readings differ by more than 1 cm. Take a third reading.
                 </p>
               )}
-              <ReadingPad unit={unitHere} value={pad} onChange={setPad} addCm={add / 10} />
-              <Button disabled={!pad} onClick={addReading}>
-                {double && readings.length + 1 < needed ? 'Save reading, measure again' : 'Next'}
-              </Button>
+              {needMethod ? (
+                <p role="status" className="rounded-lg bg-amber-50 p-3">
+                  Choose how you are measuring the height first.
+                </p>
+              ) : (
+                <>
+                  <ReadingPad unit={unitHere} value={pad} onChange={setPad} addCm={add / 10} />
+                  <Button disabled={!pad} onClick={addReading}>
+                    {double && readings.length + 1 < needed ? 'Save reading, measure again' : 'Next'}
+                  </Button>
+                </>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="secondary" onClick={() => (index > 0 ? open(index - 1) : setStep('intro'))}>
                   Back

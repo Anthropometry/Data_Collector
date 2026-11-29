@@ -164,7 +164,7 @@ export function PracticeList({
                 <button
                   type="button"
                   onClick={() => onMeasure(r)}
-                  className="rounded-lg border-2 border-brand bg-white px-3 py-2 font-semibold text-brand"
+                  className="rounded-lg border-2 border-brand bg-white px-3 py-2 font-semibold text-brand-dark"
                 >
                   {r.measured ? 'View' : 'Measure'}
                 </button>

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-/** F4 screens: consent flow (adult, child yes/no), receipt, practice list states, admin withdrawal. */
+/** F4 screens (Practice Set 2, F9: adults only): consent flow, receipt, practice list states, admin withdrawal. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { consentText } from '../lib/consentText'
+import { consentText, IMAGE_WORDING } from '../lib/consentText'
 import type { ConsentJob } from '../lib/consentQueue'
 import type { PadProps } from '../components/SignaturePad'
 import type { PracticeRow } from '../lib/practice'
@@ -51,8 +51,6 @@ describe('F4 consent: adult', () => {
   it('Save stays off until both ticks, a name and a signature; then saves and shows the receipt', async () => {
     const { onSave } = renderFlow()
     screen.getByText('PRACTICE · not real data')
-    fireEvent.click(screen.getByRole('button', { name: 'Adult (18 or older)' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Next: consent' }))
     screen.getByText(/Anthro Collect is a student research project. We are building/)
 
     expect(nextBtn('Save consent').disabled).toBe(true)
@@ -80,8 +78,6 @@ describe('F4 consent: adult', () => {
 
   it('DENY: after saving, the name is never shown again', async () => {
     renderFlow()
-    fireEvent.click(screen.getByRole('button', { name: 'Adult (18 or older)' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Next: consent' }))
     fireEvent.click(screen.getByLabelText(/my body measurements/))
     fireEvent.click(screen.getByLabelText(/photos of my body/))
     type("Participant's name", 'Ama Mensah')
@@ -93,8 +89,6 @@ describe('F4 consent: adult', () => {
 
   it('a save failure keeps the form and shows a message', async () => {
     renderFlow({ onSave: async () => Promise.reject(new Error('disk')) })
-    fireEvent.click(screen.getByRole('button', { name: 'Adult (18 or older)' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Next: consent' }))
     fireEvent.click(screen.getByLabelText(/my body measurements/))
     fireEvent.click(screen.getByLabelText(/photos of my body/))
     type("Participant's name", 'Ama')
@@ -105,59 +99,46 @@ describe('F4 consent: adult', () => {
   })
 })
 
-function childConsent() {
-  fireEvent.click(screen.getByRole('button', { name: 'Under 18' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Next: consent' }))
-  screen.getByText('Consent from parent or guardian')
-  fireEvent.click(screen.getByLabelText(/my child's body measurements/))
-  fireEvent.click(screen.getByLabelText(/photos of my child's body/))
-  type("Child's name", 'Kofi Junior')
-  expect(nextBtn('Next: ask the child').disabled).toBe(true) // guardian name missing
-  type("Parent or guardian's name", 'Akua Mensah')
-  fireEvent.click(screen.getByRole('button', { name: /Sign: Parent/ }))
-  fireEvent.click(nextBtn('Next: ask the child'))
-  screen.getByText(/You can say no/)
-}
-
-describe('F4 consent: under 18', () => {
-  it('guardian consent, then the child says Yes (with an optional mark)', async () => {
-    const { onSave } = renderFlow()
-    childConsent()
-    fireEvent.click(screen.getByRole('button', { name: /Sign: Child/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, the child agrees' }))
-    await waitFor(() => screen.getByText('R7K-2MPQ'))
-    const job = onSave.mock.calls[0][0]
-    expect(job.consent).toMatchObject({ participantName: 'Kofi Junior', guardianName: 'Akua Mensah', childAssent: true })
-    expect(Object.keys(job.signatures).sort()).toEqual(['assent', 'guardian'])
+describe('F9 consent: adults only, new image wording', () => {
+  it('DENY: there is no under-18 path: no age choice, no guardian, no child assent', () => {
+    renderFlow()
+    screen.getByText(/For adults \(18 or older\) only/)
+    expect(screen.queryByRole('button', { name: 'Under 18' })).toBeNull()
+    expect(screen.queryByText(/guardian/i)).toBeNull()
+    expect(screen.queryByText(/child/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: /ask the child/i })).toBeNull()
   })
 
-  it('Back from "Ask the child" returns to the guardian consent, which is kept', () => {
-    const { onSave } = renderFlow()
-    childConsent()
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    screen.getByText('Consent from parent or guardian')
-    expect(screen.getByLabelText<HTMLInputElement>("Parent or guardian's name").value).toBe('Akua Mensah')
+  it("reads Ryan's image wording word for word, and the photo tick names the three views", () => {
+    renderFlow()
+    screen.getByText(IMAGE_WORDING)
+    screen.getByLabelText(/three photos of my body being taken: front, side and back. My face is covered/)
+    expect(document.body.textContent).not.toMatch(/blurred/)
+  })
+
+  it('DENY: the consent text read aloud does not name Ashesi University (Ryan, 24 Nov)', () => {
+    const t = consentText('practice')!
+    expect([...t.body(false), t.tickData(false), t.tickPhotos(false), t.tickIntimate(false), t.tickWeight(false)].join(' ')).not.toMatch(/Ashesi/)
+    expect(t.assent).toEqual([])
+  })
+
+  it('Back on the consent goes back to Home and saves nothing', () => {
+    const onBack = vi.fn()
+    const { onSave } = renderFlow({ onBack })
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Home' }))
+    expect(onBack).toHaveBeenCalled()
     expect(onSave).not.toHaveBeenCalled()
   })
 
-  it('the child says Yes without a mark: guardian signature only', async () => {
+  it('the saved job is always an adult with no guardian and no child assent', async () => {
     const { onSave } = renderFlow()
-    childConsent()
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, the child agrees' }))
-    await waitFor(() => screen.getByText('R7K-2MPQ'))
-    expect(Object.keys(onSave.mock.calls[0][0].signatures)).toEqual(['guardian'])
-  })
-
-  it('DENY: the child says No → nothing about them is kept; only a rejected participant', async () => {
-    const { onSave, onDone } = renderFlow()
-    childConsent()
-    fireEvent.click(screen.getByRole('button', { name: 'No, the child does not agree' }))
-    await waitFor(() => screen.getByText(/Nothing about them was recorded/))
-    const job = onSave.mock.calls[0][0]
-    expect(job).toMatchObject({ rejected: true, consent: null, signatures: {} })
-    expect(JSON.stringify(job)).not.toMatch(/Kofi|Akua/)
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Home' }))
-    expect(onDone).toHaveBeenCalled()
+    fireEvent.click(screen.getByLabelText(/my body measurements/))
+    fireEvent.click(screen.getByLabelText(/photos of my body/))
+    type("Participant's name", 'Ama')
+    fireEvent.click(screen.getByRole('button', { name: /Sign:/ }))
+    fireEvent.click(nextBtn('Save consent'))
+    await waitFor(() => screen.getByText('Consent saved'))
+    expect(onSave.mock.calls[0][0]).toMatchObject({ ageGroup: 'adult', rejected: false, consent: { guardianName: null, childAssent: null } })
   })
 })
 
@@ -233,16 +214,13 @@ describe('F4 admin withdrawal', () => {
 describe('F4 consent: says exactly what is still missing', () => {
   it('lists each missing item and drops it once done', () => {
     renderFlow()
-    fireEvent.click(screen.getByRole('button', { name: 'Under 18' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Next: consent' }))
     const hint = () => screen.getByText(/^Still needed:/).textContent
-    expect(hint()).toBe("Still needed: tick the measurements box, tick the photos box, type the child's name, type the parent or guardian's name, sign in the box.")
-    fireEvent.click(screen.getByLabelText(/my child's body measurements/))
-    type("Child's name", 'Kofi')
-    expect(hint()).toBe("Still needed: tick the photos box, type the parent or guardian's name, sign in the box.")
-    fireEvent.click(screen.getByLabelText(/photos of my child's body/))
-    type("Parent or guardian's name", 'Akua')
-    fireEvent.click(screen.getByRole('button', { name: /Sign: Parent/ }))
+    expect(hint()).toBe('Still needed: tick the measurements box, tick the photos box, type the name, sign in the box.')
+    fireEvent.click(screen.getByLabelText(/my body measurements/))
+    type("Participant's name", 'Kofi')
+    expect(hint()).toBe('Still needed: tick the photos box, sign in the box.')
+    fireEvent.click(screen.getByLabelText(/photos of my body/))
+    fireEvent.click(screen.getByRole('button', { name: /Sign: Participant/ }))
     expect(screen.queryByText(/^Still needed:/)).toBeNull()
   })
 })

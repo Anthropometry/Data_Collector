@@ -184,9 +184,31 @@ describe('Measuring', () => {
     await waitFor(() => expect(s.entries[0]).toMatchObject({ skipped: true, skipReason: 'other', skipNote: 'tape broke', readingsTyped: [] }))
   })
 
-  it('height: 100 cm wall mark adds 100 (cm only) and the hair flag is stored', async () => {
+  it('DENY height (F9, Ryan 29 Nov): nothing is chosen for the collector; no reading pad until they say how', () => {
+    startAt('height', {}, 'in')
+    screen.getByText('How are you measuring the height?')
+    expect(btn('Steel tape').getAttribute('aria-pressed')).toBe('false')
+    expect(btn('Wall mark + cloth tape').getAttribute('aria-pressed')).toBe('false')
+    screen.getByText('Choose how you are measuring the height first.')
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Save reading, measure again' })).toBeNull()
+  })
+
+  it('height: steel tape is read in the collector unit and stored as steel_tape', async () => {
+    const s = startAt('height', {}, 'cm')
+    fireEvent.click(btn('Steel tape'))
+    screen.getByText('Measure from the floor up to a straight edge on the head.')
+    press('1', '6', '5', '.', '2')
+    fireEvent.click(btn('Save reading, measure again'))
+    press('1', '6', '5', '.', '4')
+    fireEvent.click(btn('Next'))
+    await waitFor(() => expect(s.entries[0]).toMatchObject({ code: 'height', unit: 'cm', readingsTyped: ['165.2', '165.4'], heightMethod: 'steel_tape' }))
+  })
+
+  it('height: wall mark + cloth tape adds 100 (cm only) and the hair flag is stored', async () => {
     const s = startAt('height', {}, 'in')
-    fireEvent.click(btn('100 cm wall mark'))
+    fireEvent.click(btn('Wall mark + cloth tape'))
+    screen.getByText(/from the 100 cm wall mark up to a straight edge on the head, in cm. The app adds 100./)
     fireEvent.click(screen.getByLabelText('Hair or headwear may add height'))
     press('6', '5', '.', '2')
     expect(screen.getByRole('status', { name: 'Reading' }).textContent).toMatch(/= 165\.2 cm/)
@@ -255,8 +277,6 @@ describe('F4 amendment: optional third consent tick', () => {
     render(
       <ConsentFlow isPractice text={consentText('practice')!} collectorId="me" onSave={onSave} onDone={vi.fn()} onBack={vi.fn()} onMeasure={onMeasure} Pad={FakePad} newId={() => 'p1'} newReceipt={() => 'R7K2MPQ'} />,
     )
-    fireEvent.click(btn('Adult (18 or older)'))
-    fireEvent.click(btn('Next: consent'))
     fireEvent.click(screen.getByLabelText(/my body measurements/))
     fireEvent.click(screen.getByLabelText(/photos of my body/))
     fireEvent.change(screen.getByLabelText("Participant's name"), { target: { value: 'Ama' } })

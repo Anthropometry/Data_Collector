@@ -1,6 +1,6 @@
 /**
- * F4 consent wording. PRACTICE (test-phase) text only, drafted from the North Anchor (decided by Ryan, 7 Nov;
- * reworded by Ryan, 18 Nov):
+ * F4 consent wording, Practice Set 2 (F9): adults only. PRACTICE (test-phase) text only (Ryan, 7 and 18 Nov;
+ * image wording 28 Nov):
  * the real version (v1) will be the IRB-approved text, added here word for word at Gate B.
  * English only until French and Twi are translated and checked.
  */
@@ -18,46 +18,32 @@ export interface ConsentText {
   assent: string[]
 }
 
+/** F9 consent wording about images (Ryan, 28 Nov 2026), word for word. */
+export const IMAGE_WORDING =
+  'The phone takes three photos of you: front, side and back. Before anything is saved, the phone covers your face. We keep the photos with your face covered, and the outline of your body, like a shadow. Your body, clothes or hair may still show in the photos, so we keep them private: only the project team can see them.'
+
 const PRACTICE: ConsentText = {
   version: 'practice',
-  body: (forChild) => {
-    const you = forChild ? 'your child' : 'you'
-    const your = forChild ? "your child's" : 'your'
-    // Ryan's wording, 18 Nov 2026 (DISCUSSION.md): honest that test data may be used later, only if
-    // the ethics committee allows it. Same version label ('practice'); the date tells old and new apart.
-    return [
-      'TEST OF THE COLLECTION TOOL. The tool is currently undergoing ethical review. We are testing this app before the real study starts.',
-      'Anthro Collect is a student research project. We are building a computer model that estimates body measurements from photos. Later, it may be used in an app that tailors and their customers use to estimate clothing measurements from photos.',
-      `If ${you} agree${forChild ? 's' : ''}, we will measure ${you} with a tape (for example height, chest, waist and hips) and take two or three photos of ${your} body: from the front, the side and, if ${you} agree${forChild ? 's' : ''}, the back.`,
-      `${your[0].toUpperCase()}${your.slice(1)} whole head (face and hair) is blurred on this phone before any photo is saved. Nobody sees ${your} face in the data.`,
-      forChild
-        ? "Your child's name, your name and signature are kept only on this consent form, separate from the measurements and photos. Data collectors cannot read this form after it is signed."
-        : 'Your name and signature are kept only on this consent form, separate from the measurements and photos. Data collectors cannot read this form after it is signed.',
-      "If the data from this test is good enough, some of it may also be used in the research to build the model, but only if the ethics committee allows it. It will never be put in the app itself or shown to the app's users.",
-      `Taking part is voluntary. ${forChild ? 'Your child' : 'You'} can stop at any time. You will get a receipt code. Give it to the project lead at any time, without giving a reason, to see ${your} data or to have it deleted or kept out of the research.`,
-    ]
-  },
-  tickData: (forChild) =>
-    forChild
-      ? "I agree to my child's body measurements being recorded for this research."
-      : 'I agree to my body measurements being recorded for this research.',
-  tickPhotos: (forChild) =>
-    forChild
-      ? "I agree to photos of my child's body being taken. The face is blurred on the phone before saving."
-      : 'I agree to photos of my body being taken. My face is blurred on the phone before saving.',
-  tickIntimate: (forChild) =>
-    forChild
-      ? "Optional: I agree to the more personal measurements of my child (inseam; for girls 13 and over also bust, under-bust and bust point). I can say no to these and my child still takes part."
-      : 'Optional: I agree to the more personal measurements (inseam; for women also bust, under-bust and bust point). I can say no to these and still take part.',
-  tickWeight: (forChild) =>
-    forChild
-      ? "Optional: I agree to my child's weight being recorded (on a scale, or as I tell you)."
-      : 'Optional: I agree to my weight being recorded (on a scale, or as I tell you).',
-  assent: [
-    'We would like to measure you with a tape and take some photos of your body. Your face will be hidden.',
-    'It does not hurt. You can say no, and you can stop at any time. Nobody will be upset.',
-    'Is it OK with you?',
+  // Practice Set 2 (F9, approved by Ryan 28 Nov 2026): adults only, so `forChild` is never true here.
+  // Lines 1, 2 and 4–6 are Ryan's practice wording of 18 Nov; the image paragraph is his F9 wording,
+  // word for word. Read aloud by collectors, so Ashesi University is not named (Ryan, 24 Nov).
+  body: () => [
+    'TEST OF THE COLLECTION TOOL. The tool is currently undergoing ethical review. We are testing this app before the real study starts.',
+    'Anthro Collect is a student research project. We are building a computer model that estimates body measurements from photos. Later, it may be used in an app that tailors and their customers use to estimate clothing measurements from photos.',
+    'If you agree, we will measure you with a tape (for example height, chest, waist and hips).',
+    IMAGE_WORDING,
+    'Your name and signature are kept only on this consent form, separate from the measurements and photos. Data collectors cannot read this form after it is signed.',
+    "If the data from this test is good enough, some of it may also be used in the research to build the model, but only if the ethics committee allows it. It will never be put in the app itself or shown to the app's users.",
+    'Taking part is voluntary. You can stop at any time. You will get a receipt code. Give it to the project lead at any time, without giving a reason, to see your data or to have it deleted or kept out of the research.',
   ],
+  tickData: () => 'I agree to my body measurements being recorded for this research.',
+  tickPhotos: () =>
+    'I agree to three photos of my body being taken: front, side and back. My face is covered on the phone before anything is saved.',
+  tickIntimate: () =>
+    'Optional: I agree to the more personal measurements (inseam; for women also bust, under-bust and bust point). I can say no to these and still take part.',
+  tickWeight: () => 'Optional: I agree to my weight being recorded (on a scale, or as I tell you).',
+  // Set 2 has no under-18 path; kept empty so nothing can be read to a child.
+  assent: [],
 }
 
 const TEXTS: Record<string, ConsentText> = { practice: PRACTICE }

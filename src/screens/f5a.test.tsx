@@ -58,6 +58,7 @@ async function measureHeight() {
   await waitFor(() => screen.getByRole('heading', { name: 'What do you think your height is?' }))
   fireEvent.click(btn("Doesn't know"))
   await waitFor(() => screen.getByRole('heading', { name: 'Height' }))
+  fireEvent.click(btn('Steel tape'))
   press('1', '6', '5', '.', '2')
   fireEvent.click(btn('Save reading, measure again'))
   press('1', '6', '5', '.', '4')
@@ -242,8 +243,6 @@ describe('consent: optional weight tick', () => {
     render(
       <ConsentFlow isPractice text={consentText('practice')!} collectorId="me" onSave={onSave} onDone={vi.fn()} onBack={vi.fn()} onMeasure={onMeasure} Pad={FakePad} newId={() => 'p1'} newReceipt={() => 'R7K2MPQ'} />,
     )
-    fireEvent.click(btn('Adult (18 or older)'))
-    fireEvent.click(btn('Next: consent'))
     fireEvent.click(screen.getByLabelText(/my body measurements/))
     fireEvent.click(screen.getByLabelText(/photos of my body/))
     fireEvent.change(screen.getByLabelText("Participant's name"), { target: { value: 'Ama' } })

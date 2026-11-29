@@ -143,10 +143,10 @@ export function Progress({ load, collectors, checks, online, now = () => new Dat
                 </p>
                 {who?.phone && (
                   <div className="mt-1 grid grid-cols-2 gap-2">
-                    <a href={callLink(who.phone)} className="rounded-xl border-2 border-brand py-2 text-center font-semibold text-brand">
+                    <a href={callLink(who.phone)} className="rounded-xl border-2 border-brand py-2 text-center font-semibold text-brand-dark">
                       Call
                     </a>
-                    <a href={whatsAppLink(who.phone)} target="_blank" rel="noreferrer" className="rounded-xl border-2 border-brand py-2 text-center font-semibold text-brand">
+                    <a href={whatsAppLink(who.phone)} target="_blank" rel="noreferrer" className="rounded-xl border-2 border-brand py-2 text-center font-semibold text-brand-dark">
                       WhatsApp
                     </a>
                   </div>
@@ -201,7 +201,7 @@ export function Progress({ load, collectors, checks, online, now = () => new Dat
       )}
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs text-slate-500">{asOf ? `As of ${asOf.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</span>
-        <button type="button" disabled={!online} onClick={refresh} className="rounded-xl border-2 border-brand px-4 py-2 font-semibold text-brand disabled:opacity-40">
+        <button type="button" disabled={!online} onClick={refresh} className="rounded-xl border-2 border-brand px-4 py-2 font-semibold text-brand-dark disabled:opacity-40">
           Refresh
         </button>
       </div>
