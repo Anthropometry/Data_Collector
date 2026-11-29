@@ -12,6 +12,7 @@ afterEach(cleanup)
 const summary = (over: Partial<SyncSummary> = {}): SyncSummary => ({
   consents: 1,
   measurements: 3,
+  shows: 0,
   photos: 2,
   bytes: 820_000,
   stuck: 1,

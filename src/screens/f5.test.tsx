@@ -311,6 +311,7 @@ describe('Practice list (F5)', () => {
     within(screen.getByRole('listitem', { name: 'Practice P-0002' })).getByRole('button', { name: 'View' })
     expect(within(screen.getByRole('listitem', { name: 'Practice P-0003' })).queryByRole('button', { name: 'Measure' })).toBeNull()
     expect(stateOf(row({ hasConsent: true, measured: true }))).toBe('Measured · photos needed')
-    expect(stateOf(row({ hasConsent: true, measured: true, photosDone: true }))).toBe('Complete')
+    expect(stateOf(row({ hasConsent: true, measured: true, photosDone: true }))).toBe('Photos done · show the participant')
+    expect(stateOf(row({ hasConsent: true, measured: true, photosDone: true, closed: true }))).toBe('Complete · closed and saved')
   })
 })

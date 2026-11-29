@@ -69,6 +69,9 @@ import { viewApi } from './data/views'
 import { flushViews, saveView, viewsOnPhone } from './lib/viewQueue'
 import type { ViewName } from './lib/set2/framing'
 import { ViewFlow } from './screens/Views'
+import { ShowFlow } from './screens/Show'
+import { showApi } from './data/shows'
+import { closeShow, flushShows, keepCard, loadShow, openShow, showContent, showsLeft, showsOnPhone, type ServerShow } from './lib/showQueue'
 import { entryTenths } from './screens/Measure'
 import { browserCameraEnv } from './cameraEnv'
 import { consentText } from './lib/consentText'
@@ -82,7 +85,7 @@ import { Home, Inactive, RealComingSoon, Waiting, Welcome } from './screens/Stat
 
 /** Where the phone's Back goes from each screen (see src/lib/backButton.ts). */
 export function parentView(v: View): View {
-  return v === 'measure' || v === 'photos' ? 'practice-list' : 'main'
+  return v === 'measure' || v === 'photos' || v === 'show' ? 'practice-list' : 'main'
 }
 
 export type View =
@@ -98,6 +101,7 @@ export type View =
   | 'real'
   | 'measure'
   | 'photos'
+  | 'show'
   | 'sync'
 
 export interface AppViewProps {
@@ -132,6 +136,8 @@ export interface AppViewProps {
   photos?: ReactNode
   /** F7: waiting to send. */
   sync?: ReactNode
+  /** F9d: Show the participant / Close and save. */
+  show?: ReactNode
 }
 
 /** Pure routing: which screen for this profile and view (tested on its own). */
@@ -155,6 +161,7 @@ export function AppView(p: AppViewProps) {
   if (p.view === 'practice-list') return <>{p.practiceList}</>
   if (p.view === 'measure' && p.measure) return <>{p.measure}</>
   if (p.view === 'photos' && p.photos) return <>{p.photos}</>
+  if (p.view === 'show' && p.show) return <>{p.show}</>
   if (p.view === 'sync' && p.sync) return <>{p.sync}</>
   if (p.view === 'real' && open) return <>{p.real ?? <RealComingSoon onBack={() => p.setView('main')} />}</>
   return (
@@ -211,6 +218,7 @@ const sendMeasure = supabase ? measureApi(db) : null
 // Photos made by the old (main app) camera before F9, still on a phone, are sent as before.
 const sendPhotos = supabase ? photoApi(db) : null
 const sendViews = supabase ? viewApi(db) : null
+const sendShows = supabase ? showApi(db) : null
 const cameraEnv = browserCameraEnv()
 
 /** IndexedDB can be missing (private browsing, very old phones): the phone check reports it. */
@@ -402,12 +410,21 @@ export default function App() {
     // Photos finished on this phone and still waiting to send count as done here.
     const doneHere = fieldDb ? new Set((await fieldDb.photoDone.where('collectorId').equals(profile.id).toArray().catch(() => [])).map((d) => d.participantId)) : new Set<string>()
     for (const r of server) if (doneHere.has(r.id)) r.photosDone = true
-    // F9: all three views on this phone (waiting to send) count as done here too.
+    // F9: all three views on this phone (waiting to send) count as done here too. Views already sent
+    // (kept only to show the participant) are counted by the server.
     if (fieldDb) {
       const views = await fieldDb.views.where('collectorId').equals(profile.id).toArray().catch(() => [])
       const count = new Map<string, number>()
-      for (const v of views) count.set(v.participantId, (count.get(v.participantId) ?? 0) + 1)
+      for (const v of views) if (!v.rowSent) count.set(v.participantId, (count.get(v.participantId) ?? 0) + 1)
       for (const r of server) if ((count.get(r.id) ?? 0) + (r.viewsDone ?? 0) >= 3) r.photosDone = true
+      // F9d: openings and closes made on this phone, not sent yet.
+      const shows = await showsOnPhone(fieldDb, profile.id).catch(() => new Map())
+      for (const r of server) {
+        const s = shows.get(r.id)
+        if (!s) continue
+        r.shownCount = Math.max(r.shownCount ?? 0, s.shownCount)
+        if (s.closedAt) r.closed = true
+      }
     }
     // F7: anything of this participant still on the phone (measurements, photos) shows as waiting.
     const onPhone = fieldDb ? new Set((await syncSummary(fieldDb, profile.id).catch(() => null))?.participants.map((x) => x.participantId) ?? []) : new Set<string>()
@@ -422,7 +439,7 @@ export default function App() {
       void syncSummary(fieldDb, profile.id)
         .then((s) => {
           if (!alive) return
-          setQueued(s.consents + s.measurements + s.photos)
+          setQueued(s.consents + s.measurements + s.photos + s.shows)
           setStuck(s.stuck)
         })
         .catch(() => undefined)
@@ -452,8 +469,9 @@ export default function App() {
           const notMeasured = new Set([...noConsent, ...(await fieldDb.ops.where('collectorId').equals(id).toArray()).map((o) => o.participantId)])
           if (sendPhotos) await flushPhotos(fieldDb, id, sendPhotos, report, notMeasured)
           if (sendViews) await flushViews(fieldDb, id, sendViews, report, notMeasured)
+          if (sendShows) await flushShows(fieldDb, id, sendShows, report, notMeasured)
           const left = await syncSummary(fieldDb, id)
-          return left.consents + left.measurements + left.photos === 0
+          return left.consents + left.measurements + left.photos + left.shows === 0
         },
         onRound: (allSent) => {
           if (allSent && collectorRef.current) writeJson(scopedStore(storage, collectorRef.current), LAST_SENT, new Date().toISOString())
@@ -478,46 +496,58 @@ export default function App() {
     },
     [],
   )
+  // F9d: once measuring is finished, keep a copy for Show the participant (measurements leave the
+  // phone as soon as they are sent).
+  const keepForShow = useCallback(async (d: MeasureDraft) => {
+    if (d.finishedAt && fieldDb) await keepCard(fieldDb, d).catch(() => undefined)
+    return d
+  }, [])
   const measureStore: MeasureStore = useMemo(
     () => ({
       about: async (d, a) => {
         const next = await saveAboutLocal(fieldDb!, d, a)
+        await keepForShow(next)
         bump()
         sendAll(d.collectorId)
         return next
       },
       entry: async (d, e) => {
         const next = await saveEntryLocal(fieldDb!, d, e)
+        await keepForShow(next)
         bump()
         sendAll(d.collectorId)
         return next
       },
       finish: async (d) => {
         const next = await finishDraft(fieldDb!, d, new Date().toISOString())
+        await keepForShow(next)
         bump()
         sendAll(d.collectorId)
         return next
       },
       weight: async (d, w) => {
         const next = await saveWeightLocal(fieldDb!, d, w)
+        await keepForShow(next)
         bump()
         sendAll(d.collectorId)
         return next
       },
       toldHeight: async (d, typed, unit) => {
         const next = await saveToldHeightLocal(fieldDb!, d, typed, unit)
+        await keepForShow(next)
         bump()
         sendAll(d.collectorId)
         return next
       },
       toldWeight: async (d, kg) => {
         const next = await saveToldWeightLocal(fieldDb!, d, kg)
+        await keepForShow(next)
         bump()
         sendAll(d.collectorId)
         return next
       },
     }),
-    [bump, sendAll],
+    [bump, sendAll, keepForShow],
   )
   const openMeasure = useCallback(
     async (
@@ -557,6 +587,24 @@ export default function App() {
     const saved = fieldDb ? await viewsOnPhone(fieldDb, p.participantId).catch(() => []) : []
     setPhotographing({ participantId: p.participantId, fromFinish, saved, typedHeightCm: t === null ? null : t / 10 })
     setView('photos')
+  }, [])
+
+  // F9d: Show the participant / Close and save. `server` is what the list last read (unknown right
+  // after the camera); the phone's own count is added in showQueue.
+  const [showing, setShowing] = useState<{ participantId: string; server?: ServerShow; viewsOnServer: number; left: number; viewsReady: boolean } | null>(null)
+  const openShowScreen = useCallback(async (participantId: string, server?: ServerShow, viewsOnServer = 0) => {
+    if (!fieldDb) return
+    const rec = await loadShow(fieldDb, participantId).catch(() => undefined)
+    const here = await fieldDb.views.where('participantId').equals(participantId).toArray().catch(() => [])
+    const unsent = here.filter((v) => !v.rowSent).length
+    setShowing({
+      participantId,
+      server,
+      viewsOnServer,
+      left: showsLeft(rec, server),
+      viewsReady: Math.max(here.length, unsent + viewsOnServer) >= 3,
+    })
+    setView('show')
   }, [])
 
   const saveConsent = useCallback(
@@ -702,8 +750,33 @@ export default function App() {
               bump()
               sendAll(profile.id)
             }}
-            onDone={() => setView('practice-list')}
+            onDone={() => void openShowScreen(photographing.participantId)}
             onLater={() => setView('practice-list')}
+          />
+        ) : undefined
+      }
+      show={
+        showing && profile && fieldDb ? (
+          <ShowFlow
+            key={showing.participantId}
+            unit={profile.unit}
+            left={showing.left}
+            viewsReady={showing.viewsReady}
+            open={() => openShow(fieldDb, { collectorId: profile.id, participantId: showing.participantId }, showing.server)}
+            load={() => showContent(fieldDb, showing.participantId)}
+            close={async () => {
+              const r = await closeShow(fieldDb, { collectorId: profile.id, participantId: showing.participantId }, new Date().toISOString(), showing.viewsOnServer, showing.server)
+              bump()
+              sendAll(profile.id)
+              return r
+            }}
+            onDone={() => setView('practice-list')}
+            onLater={() => {
+              bump()
+              sendAll(profile.id)
+              setView('practice-list')
+            }}
+            onPhotos={() => void openPhotos({ participantId: showing.participantId }, false)}
           />
         ) : undefined
       }
@@ -726,6 +799,7 @@ export default function App() {
             })
           }
           onPhotos={(r) => void openPhotos({ participantId: r.id }, false)}
+          onShow={(r) => void openShowScreen(r.id, { shownCount: r.shownCount ?? 0, closed: r.closed === true }, r.viewsDone ?? 0)}
         />
       }
       admin={

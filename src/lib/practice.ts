@@ -34,6 +34,9 @@ export interface PracticeRow {
   photosDone?: boolean
   /** F9: views saved on the server (front, side, back). */
   viewsDone?: number
+  /** F9d: Show the participant openings (0–2) and Close and save (server, or done on this phone). */
+  shownCount?: number
+  closed?: boolean
   /** F5 Amendment C: age range once recorded. */
   ageRange?: string | null
 }

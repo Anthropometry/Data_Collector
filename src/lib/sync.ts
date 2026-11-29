@@ -6,7 +6,7 @@
  */
 import type { FieldDb } from './consentQueue'
 
-export type SyncKind = 'consent' | 'measurement' | 'photo'
+export type SyncKind = 'consent' | 'measurement' | 'photo' | 'show'
 
 /** A participant whose sending keeps failing (one per kind). */
 export interface SyncIssue {
@@ -80,6 +80,8 @@ export interface SyncSummary {
   consents: number
   measurements: number
   photos: number
+  /** F9d: Show the participant openings and Close and save, not sent yet. */
+  shows: number
   /** Bytes still to send (photos and signatures). */
   bytes: number
   stuck: number
@@ -95,7 +97,10 @@ export async function syncSummary(db: FieldDb, collectorId: string): Promise<Syn
   const done = await db.photoDone.where('collectorId').equals(collectorId).toArray()
   const issues = await db.issues.where('collectorId').equals(collectorId).toArray()
   // F9: views (mask + face-hidden photo) count as photos for the collector.
-  const views = db.views ? await db.views.where('collectorId').equals(collectorId).toArray() : []
+  // Sent views kept only for Show the participant are not waiting.
+  const views = db.views ? (await db.views.where('collectorId').equals(collectorId).toArray()).filter((v) => !v.rowSent) : []
+  // F9d: openings and closes not sent yet.
+  const shows = db.shows ? (await db.shows.where('collectorId').equals(collectorId).toArray()).filter((s) => s.sentCount < s.shownCount || !!s.closedAt) : []
 
   const by = new Map<string, Set<SyncKind>>()
   const add = (id: string, k: SyncKind) => by.set(id, (by.get(id) ?? new Set()).add(k))
@@ -104,6 +109,7 @@ export async function syncSummary(db: FieldDb, collectorId: string): Promise<Syn
   photos.forEach((p) => add(p.participantId, 'photo'))
   done.forEach((d) => add(d.participantId, 'photo'))
   views.forEach((v) => add(v.participantId, 'photo'))
+  shows.forEach((s) => add(s.participantId, 'show'))
 
   let bytes = photos.reduce((a, p) => a + (p.jpeg?.byteLength ?? 0), 0)
   for (const v of views) bytes += (v.maskSent ? 0 : (v.mask?.byteLength ?? 0)) + (v.photoSent ? 0 : (v.photo?.byteLength ?? 0))
@@ -118,6 +124,7 @@ export async function syncSummary(db: FieldDb, collectorId: string): Promise<Syn
     consents: jobs.length,
     measurements: ops.length,
     photos: photos.length + done.length + views.length,
+    shows: shows.length,
     bytes,
     stuck: participants.filter((p) => p.stuck).length,
     participants,

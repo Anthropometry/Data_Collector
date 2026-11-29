@@ -3,15 +3,16 @@ import { useEffect, useState } from 'react'
 import { practiceLabel, type AgeGroup, type PracticeRow } from '../lib/practice'
 import { formatReceipt } from '../lib/receipt'
 
-/** Can this participant be measured now (consent given, not stopped)? */
+/** Can this participant be measured now (consent given, not stopped, not closed)? */
 export function canMeasure(r: PracticeRow): boolean {
-  return r.status !== 'rejected' && (r.hasConsent === true || (r.waiting && !!r.receiptCode))
+  return r.status !== 'rejected' && r.closed !== true && (r.hasConsent === true || (r.waiting && !!r.receiptCode))
 }
 
 /** Where a participant stands, in plain words (never their name). */
 export function stateOf(r: PracticeRow): string {
   if (r.status === 'rejected') return 'Stopped: child said no'
-  if (r.measured && r.photosDone) return 'Complete'
+  if (r.closed) return 'Complete · closed and saved'
+  if (r.measured && r.photosDone) return 'Photos done · show the participant'
   if (r.measured) return 'Measured · photos needed'
   if (r.hasConsent) return 'Consented · waiting for measurements'
   if (r.waiting && r.receiptCode) return 'Consent on this phone'
@@ -96,6 +97,7 @@ export function PracticeList({
   onBack,
   onMeasure,
   onPhotos,
+  onShow,
 }: {
   load: () => Promise<PracticeRow[]>
   remove: (row: PracticeRow) => Promise<void>
@@ -105,6 +107,8 @@ export function PracticeList({
   onMeasure?: (row: PracticeRow) => void
   /** F6: take the photos of a measured participant. */
   onPhotos?: (row: PracticeRow) => void
+  /** F9d: Show the participant / Close and save, once the three views are in. */
+  onShow?: (row: PracticeRow) => void
 }) {
   const [rows, setRows] = useState<PracticeRow[]>([])
   const [version, setVersion] = useState(0)
@@ -176,6 +180,15 @@ export function PracticeList({
                   className="rounded-lg border-2 border-brand bg-brand px-3 py-2 font-semibold text-white"
                 >
                   Photos
+                </button>
+              )}
+              {onShow && canMeasure(r) && r.measured && r.photosDone && (
+                <button
+                  type="button"
+                  onClick={() => onShow(r)}
+                  className="rounded-lg border-2 border-brand bg-brand px-3 py-2 font-semibold text-white"
+                >
+                  Show
                 </button>
               )}
               <button

@@ -11,6 +11,7 @@ import type { AgeGroup } from '../lib/practice'
 import { formatReceipt, newReceiptCode } from '../lib/receipt'
 import { SignaturePad, type PadProps } from '../components/SignaturePad'
 import { Button, ErrorText, Field, ModeBanner, Page, Title } from '../components/ui'
+import { StepBar } from '../components/StepBar'
 
 export interface ConsentFlowProps {
   isPractice: boolean
@@ -121,6 +122,7 @@ export function ConsentFlow(p: ConsentFlowProps) {
   return (
     <Page>
       <ModeBanner real={!p.isPractice} />
+      <StepBar at="consent" />
       <ErrorText>{error}</ErrorText>
 
       {step === 'consent' && (

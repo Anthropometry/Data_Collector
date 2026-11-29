@@ -31,6 +31,7 @@ import { BodyFigure } from '../components/BodyFigure'
 import { ReadingPad } from '../components/ReadingPad'
 import { useScreenOn } from '../lib/wakeLock'
 import { Button, Choice, ErrorText, Field, ModeBanner, Page, Title } from '../components/ui'
+import { StepBar } from '../components/StepBar'
 
 export interface MeasureStore {
   about: (d: MeasureDraft, a: About) => Promise<MeasureDraft>
@@ -437,6 +438,7 @@ export function MeasureFlow({ draft: initial, unit, store, onDone, onBack, now =
   return (
     <Page>
       <ModeBanner real={!draft.isPractice} />
+      <StepBar at={step === 'about' ? 'about' : 'measurements'} />
       <ErrorText>{error}</ErrorText>
 
       {step === 'about' && (
