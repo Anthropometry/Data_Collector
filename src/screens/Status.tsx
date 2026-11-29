@@ -10,7 +10,7 @@ export function Welcome({ onSignIn, onJoin, install }: { onSignIn: () => void; o
     <Page>
       <Title>Anthro Collect</Title>
       <p className="text-slate-600">
-        Recording consent, tape measurements and face-blurred photos for a student research project at Ashesi
+        Practice Set 2: recording adult consent, tape measurements, body outlines and face-hidden photos for a student research project at Ashesi
         University.
       </p>
       <Button onClick={onSignIn}>Sign in</Button>

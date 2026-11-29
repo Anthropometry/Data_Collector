@@ -184,9 +184,10 @@ describe('Measuring', () => {
     await waitFor(() => expect(s.entries[0]).toMatchObject({ skipped: true, skipReason: 'other', skipNote: 'tape broke', readingsTyped: [] }))
   })
 
-  it('height: 100 cm wall mark adds 100 (cm only) and the hair flag is stored', async () => {
+  it('height (F9): always the 100 cm wall mark, no steel tape choice; adds 100 (cm only); hair flag stored', async () => {
     const s = startAt('height', {}, 'in')
-    fireEvent.click(btn('100 cm wall mark'))
+    expect(screen.queryByRole('button', { name: 'Steel tape' })).toBeNull()
+    screen.getByText(/Measure from the 100 cm mark up to a straight edge on the head, in cm. The app adds 100./)
     fireEvent.click(screen.getByLabelText('Hair or headwear may add height'))
     press('6', '5', '.', '2')
     expect(screen.getByRole('status', { name: 'Reading' }).textContent).toMatch(/= 165\.2 cm/)
@@ -255,8 +256,6 @@ describe('F4 amendment: optional third consent tick', () => {
     render(
       <ConsentFlow isPractice text={consentText('practice')!} collectorId="me" onSave={onSave} onDone={vi.fn()} onBack={vi.fn()} onMeasure={onMeasure} Pad={FakePad} newId={() => 'p1'} newReceipt={() => 'R7K2MPQ'} />,
     )
-    fireEvent.click(btn('Adult (18 or older)'))
-    fireEvent.click(btn('Next: consent'))
     fireEvent.click(screen.getByLabelText(/my body measurements/))
     fireEvent.click(screen.getByLabelText(/photos of my body/))
     fireEvent.change(screen.getByLabelText("Participant's name"), { target: { value: 'Ama' } })

@@ -29,6 +29,7 @@ import {
 import type { About, Clothing, Entry, HeightMethod, MeasureDraft, SkipReason, Weight } from '../lib/measureQueue'
 import { BodyFigure } from '../components/BodyFigure'
 import { ReadingPad } from '../components/ReadingPad'
+import { useScreenOn } from '../lib/wakeLock'
 import { Button, Choice, ErrorText, Field, ModeBanner, Page, Title } from '../components/ui'
 
 export interface MeasureStore {
@@ -141,6 +142,7 @@ function About_({ draft, onSaved, onBack }: { draft: MeasureDraft; onSaved: (a: 
 }
 
 export function MeasureFlow({ draft: initial, unit, store, onDone, onBack, now = () => new Date() }: MeasureFlowProps) {
+  useScreenOn()
   const [draft, setDraft] = useState(initial)
   const started = Object.keys(initial.entries).length > 0
   const [step, setStep] = useState<Step>(!initial.about ? 'about' : started ? 'summary' : 'intro')
@@ -193,7 +195,8 @@ export function MeasureFlow({ draft: initial, unit, store, onDone, onBack, now =
     readingsNow.current = v
     setReadingsState(v)
   }
-  const [method, setMethod] = useState<HeightMethod>('steel_tape')
+  // F9: Set 2 has no steel tape; height is always read above the 100 cm wall mark.
+  const [method, setMethod] = useState<HeightMethod>('wall_100')
   const [hair, setHair] = useState(false)
   const [prompt, setPrompt] = useState<Prompt>(null)
   const [pendingEntry, setPendingEntry] = useState<Entry | null>(null)
@@ -207,7 +210,7 @@ export function MeasureFlow({ draft: initial, unit, store, onDone, onBack, now =
     setIndex(i)
     setReadings([])
     setPad('')
-    setMethod(e?.heightMethod ?? 'steel_tape')
+    setMethod(e?.heightMethod ?? 'wall_100')
     setHair(e?.hairAddsHeight ?? false)
     setPrompt(null)
     setPendingEntry(null)
@@ -522,16 +525,10 @@ export function MeasureFlow({ draft: initial, unit, store, onDone, onBack, now =
 
           {code === 'height' && readings.length === 0 && (
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 text-sm font-semibold">How</legend>
-              <div className="grid grid-cols-2 gap-2">
-                <Choice chosen={method === 'steel_tape'} onClick={() => setMethod('steel_tape')}>
-                  Steel tape
-                </Choice>
-                <Choice chosen={method === 'wall_100'} onClick={() => setMethod('wall_100')}>
-                  100 cm wall mark
-                </Choice>
-              </div>
-              {method === 'wall_100' && <p className="text-sm text-slate-600">Measure from the 100 cm mark up to the head, in cm. The app adds 100.</p>}
+              <legend className="mb-1 text-sm font-semibold">100 cm wall mark</legend>
+              <p className="text-sm text-slate-600">
+                Measure from the 100 cm mark up to a straight edge on the head, in cm. The app adds 100.
+              </p>
               <label className="flex items-center gap-3">
                 <input type="checkbox" className="h-5 w-5" checked={hair} onChange={(e) => setHair(e.target.checked)} />
                 Hair or headwear may add height

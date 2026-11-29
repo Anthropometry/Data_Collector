@@ -1,12 +1,37 @@
 @import "tailwindcss";
 
+/* F9 look (Ryan's palette, 28 Nov 2026; contrast checked against WCAG AA):
+   cream #E8DAB2 page · brown #6B4226 text (6.2:1) · rust #A45A3D buttons with white text (5.1:1)
+   · gold #D9BF77 selected and progress, brown text on it (4.8:1) · taupe #C4B6A6 borders and cards.
+   Rust text only on white or for large text: on cream it is 3.7:1, so small text uses brown.
+   The slate scale used across the screens is remapped to warm browns, so every screen follows. */
 @theme {
-  --color-brand: #0f766e;
-  --color-brand-dark: #115e59;
+  --color-brand: #A45A3D;
+  --color-brand-dark: #6B4226;
+  --color-cream: #E8DAB2;
+  --color-accent: #D9BF77;
+  --color-muted: #C4B6A6;
+
+  --color-slate-50: #F3EAD3;
+  --color-slate-100: #EDE2C6;
+  --color-slate-200: #C4B6A6;
+  --color-slate-300: #B3A28F;
+  --color-slate-400: #8F7A66;
+  --color-slate-500: #7A5038;
+  --color-slate-600: #6B4226;
+  --color-slate-700: #5E3A21;
+  --color-slate-800: #50301B;
+  --color-slate-900: #6B4226;
+
+  /* Nothing smaller than 16 px on a phone (F9 look and feel). */
+  --text-xs: 1rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.45;
 }
 
 /* Light only, explicitly: phones' automatic dark modes (Chrome, Samsung Internet) otherwise darken the
    page themselves and leave dark text on a dark background. */
 :root { color-scheme: only light; }
 html, body, #root { height: 100%; }
-body { -webkit-tap-highlight-color: transparent; background: #ffffff; color: #0f172a; }
+body { -webkit-tap-highlight-color: transparent; background: #E8DAB2; color: #6B4226; }

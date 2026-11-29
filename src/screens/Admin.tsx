@@ -61,7 +61,7 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function SmallButton({ tone = 'brand', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'brand' | 'red' }) {
-  const look = tone === 'red' ? 'border-red-700 text-red-700' : 'border-brand text-brand'
+  const look = tone === 'red' ? 'border-red-700 text-red-700' : 'border-brand text-brand-dark'
   return <button type="button" className={`rounded-lg border-2 bg-white px-3 py-2 font-semibold ${look}`} {...props} />
 }
 

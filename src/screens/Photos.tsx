@@ -17,6 +17,7 @@ import { framingHint, type Framing } from '../lib/pose'
 import { FRAME_ASPECT, ZOOM } from '../lib/blur'
 import { createSteadyTimer, isLevel, levelHint, type Tilt } from '../lib/level'
 import type { PhotoSlot, Shot } from '../lib/photoQueue'
+import { useScreenOn } from '../lib/wakeLock'
 
 export interface PhotoFlowProps {
   participant: { participantId: string; sex: 'female' | 'male' | null; ageGroup: 'adult' | 'child' }
@@ -59,6 +60,7 @@ const A4_TEXT: Record<PhotoSlot, string> = {
 }
 
 export function PhotoFlow({ participant, env, fromFinish = false, save, finish, onDone, onLater }: PhotoFlowProps) {
+  useScreenOn()
   const [step, setStep] = useState<Step>(fromFinish ? 'ask' : 'setup')
   const [slot, setSlot] = useState<PhotoSlot>('front')
   const [error, setError] = useState('')
@@ -310,13 +312,13 @@ export function PhotoFlow({ participant, env, fromFinish = false, save, finish, 
           )}
         </div>
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <button type="button" aria-label="Zoom out" disabled={zoom <= ZOOM.min} onClick={() => changeZoom(-ZOOM.step)} className="rounded-xl border-2 border-brand bg-white py-3 text-2xl font-bold text-brand disabled:opacity-40">
+          <button type="button" aria-label="Zoom out" disabled={zoom <= ZOOM.min} onClick={() => changeZoom(-ZOOM.step)} className="rounded-xl border-2 border-brand bg-white py-3 text-2xl font-bold text-brand-dark disabled:opacity-40">
             −
           </button>
           <span className="text-center text-sm font-semibold" aria-live="polite">
             Zoom {zoom.toFixed(1)}×
           </span>
-          <button type="button" aria-label="Zoom in" disabled={zoom >= ZOOM.max} onClick={() => changeZoom(ZOOM.step)} className="rounded-xl border-2 border-brand bg-white py-3 text-2xl font-bold text-brand disabled:opacity-40">
+          <button type="button" aria-label="Zoom in" disabled={zoom >= ZOOM.max} onClick={() => changeZoom(ZOOM.step)} className="rounded-xl border-2 border-brand bg-white py-3 text-2xl font-bold text-brand-dark disabled:opacity-40">
             +
           </button>
         </div>
