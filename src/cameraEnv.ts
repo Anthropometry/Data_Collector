@@ -7,7 +7,9 @@ import { capture, type BlurredPhoto } from './lib/capture'
 import { frameRect } from './lib/blur'
 import { CAMERA_CACHE, prepareCameraFiles, type PrepareResult } from './lib/cameraFiles'
 import { tiltFromGravity, tiltFromOrientation, type Tilt } from './lib/level'
-import { checkFraming, type Framing } from './lib/pose'
+import { checkFraming, type Framing, type Person } from './lib/pose'
+import { captureView, type SafeView } from './lib/set2/captureView'
+import type { ViewName } from './lib/set2/framing'
 import { supportsCameraTools } from './lib/phonecheck'
 import { loadCameraTools } from './cameraTools'
 
@@ -30,6 +32,13 @@ export interface CameraEnv {
   watchBody: (video: HTMLVideoElement, zoom: () => number, cb: (f: Framing | null) => void) => () => void
   /** The frame now: checked, measured and blurred before any file exists (throws CaptureRefused). */
   grab: (video: HTMLVideoElement, zoom: number) => Promise<BlurredPhoto>
+  /**
+   * F9: about 4 times a second, the people in the live picture (points as fractions of the frame).
+   * `null` = slow phone: no live checks, so no auto-shutter; Take now still works.
+   */
+  watchPeople: (video: HTMLVideoElement, zoom: () => number, cb: (people: Person[] | null) => void) => () => void
+  /** F9: the frame now, made into a clean mask and a face-hidden photo (throws ViewRefused). */
+  grabView: (video: HTMLVideoElement, zoom: number, view: ViewName) => Promise<SafeView>
   now: () => number
   phoneModel: string | null
 }
@@ -104,6 +113,25 @@ export function browserCameraEnv(): CameraEnv {
       }
     },
     watchBody(video, zoom, cb) {
+      return livePeople(video, zoom, (people) => cb(people === null ? null : checkFraming(people, LIVE_W, LIVE_H)))
+    },
+    watchPeople(video, zoom, cb) {
+      return livePeople(video, zoom, cb)
+    },
+    async grabView(video, zoom, view) {
+      return captureView(video, video.videoWidth, video.videoHeight, await loadCameraTools(), zoom, view)
+    },
+    async grab(video, zoom) {
+      return capture(video, video.videoWidth, video.videoHeight, await loadCameraTools(), zoom)
+    },
+    now: () => Date.now(),
+    phoneModel: null,
+  }
+}
+
+/** The live loop shared by the old body check and F9: people found, or null on a slow phone. */
+function livePeople(video: HTMLVideoElement, zoom: () => number, cb: (people: Person[] | null) => void): () => void {
+  {
       let stopped = false
       let timer: ReturnType<typeof setTimeout> | undefined
       const took: number[] = []
@@ -122,11 +150,11 @@ export function browserCameraEnv(): CameraEnv {
         const t0 = performance.now()
         const f = frameRect(video.videoWidth, video.videoHeight, zoom())
         ctx.drawImage(video, f.x, f.y, f.w, f.h, 0, 0, LIVE_W, LIVE_H)
-        let framing: Framing | null
+        let people: Person[]
         try {
-          framing = checkFraming(tools.live(canvas), LIVE_W, LIVE_H)
+          people = tools.live(canvas)
         } catch {
-          framing = checkFraming([], LIVE_W, LIVE_H) // treated as "can't see the person"
+          people = [] // treated as "can't see the person"
         }
         ctx.clearRect(0, 0, LIVE_W, LIVE_H)
         took.push(performance.now() - t0)
@@ -135,7 +163,7 @@ export function browserCameraEnv(): CameraEnv {
           cb(null) // slow phone: the photo is checked after it is taken instead
           return
         }
-        cb(framing)
+        cb(people)
         timer = setTimeout(() => void tick(), LIVE_EVERY_MS)
       }
       void tick()
@@ -145,11 +173,5 @@ export function browserCameraEnv(): CameraEnv {
         canvas.width = 0
         canvas.height = 0
       }
-    },
-    async grab(video, zoom) {
-      return capture(video, video.videoWidth, video.videoHeight, await loadCameraTools(), zoom)
-    },
-    now: () => Date.now(),
-    phoneModel: null,
   }
 }

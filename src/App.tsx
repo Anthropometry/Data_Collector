@@ -64,8 +64,12 @@ import {
 import { consentApi, listMine, previewWithdraw, withdraw } from './data/consent'
 import { photoApi } from './data/photos'
 import { loadProgress } from './data/progress'
-import { finishPhotos, flushPhotos, savePhoto } from './lib/photoQueue'
-import { PhotoFlow } from './screens/Photos'
+import { flushPhotos } from './lib/photoQueue'
+import { viewApi } from './data/views'
+import { flushViews, saveView, viewsOnPhone } from './lib/viewQueue'
+import type { ViewName } from './lib/set2/framing'
+import { ViewFlow } from './screens/Views'
+import { entryTenths } from './screens/Measure'
 import { browserCameraEnv } from './cameraEnv'
 import { consentText } from './lib/consentText'
 import { FieldDb, flushConsents, saveJob, waitingJobs, type ConsentJob } from './lib/consentQueue'
@@ -204,7 +208,9 @@ const adminApi: AdminApi | null = supabase
 
 const sendConsent = supabase ? consentApi(db) : null
 const sendMeasure = supabase ? measureApi(db) : null
+// Photos made by the old (main app) camera before F9, still on a phone, are sent as before.
 const sendPhotos = supabase ? photoApi(db) : null
+const sendViews = supabase ? viewApi(db) : null
 const cameraEnv = browserCameraEnv()
 
 /** IndexedDB can be missing (private browsing, very old phones): the phone check reports it. */
@@ -396,6 +402,13 @@ export default function App() {
     // Photos finished on this phone and still waiting to send count as done here.
     const doneHere = fieldDb ? new Set((await fieldDb.photoDone.where('collectorId').equals(profile.id).toArray().catch(() => [])).map((d) => d.participantId)) : new Set<string>()
     for (const r of server) if (doneHere.has(r.id)) r.photosDone = true
+    // F9: all three views on this phone (waiting to send) count as done here too.
+    if (fieldDb) {
+      const views = await fieldDb.views.where('collectorId').equals(profile.id).toArray().catch(() => [])
+      const count = new Map<string, number>()
+      for (const v of views) count.set(v.participantId, (count.get(v.participantId) ?? 0) + 1)
+      for (const r of server) if ((count.get(r.id) ?? 0) + (r.viewsDone ?? 0) >= 3) r.photosDone = true
+    }
     // F7: anything of this participant still on the phone (measurements, photos) shows as waiting.
     const onPhone = fieldDb ? new Set((await syncSummary(fieldDb, profile.id).catch(() => null))?.participants.map((x) => x.participantId) ?? []) : new Set<string>()
     for (const r of server) if (onPhone.has(r.id)) r.waiting = true
@@ -438,6 +451,7 @@ export default function App() {
           if (sendMeasure) await flushMeasurements(fieldDb, id, sendMeasure, report, noConsent)
           const notMeasured = new Set([...noConsent, ...(await fieldDb.ops.where('collectorId').equals(id).toArray()).map((o) => o.participantId)])
           if (sendPhotos) await flushPhotos(fieldDb, id, sendPhotos, report, notMeasured)
+          if (sendViews) await flushViews(fieldDb, id, sendViews, report, notMeasured)
           const left = await syncSummary(fieldDb, id)
           return left.consents + left.measurements + left.photos === 0
         },
@@ -530,15 +544,18 @@ export default function App() {
     [profile],
   )
 
-  // F6: the participant being photographed.
+  // F9: the participant being photographed (front, side, back), with the typed height for the A4 check.
   const [photographing, setPhotographing] = useState<{
     participantId: string
-    sex: 'female' | 'male' | null
-    ageGroup: 'adult' | 'child'
     fromFinish: boolean
+    saved: ViewName[]
+    typedHeightCm: number | null
   } | null>(null)
-  const openPhotos = useCallback((p: { participantId: string; sex: 'female' | 'male' | null; ageGroup: 'adult' | 'child' }, fromFinish: boolean) => {
-    setPhotographing({ ...p, fromFinish })
+  const openPhotos = useCallback(async (p: { participantId: string }, fromFinish: boolean) => {
+    const draft = fieldDb ? await fieldDb.drafts.get(p.participantId).catch(() => undefined) : undefined
+    const t = entryTenths(draft?.entries.height)
+    const saved = fieldDb ? await viewsOnPhone(fieldDb, p.participantId).catch(() => []) : []
+    setPhotographing({ participantId: p.participantId, fromFinish, saved, typedHeightCm: t === null ? null : t / 10 })
     setView('photos')
   }, [])
 
@@ -645,9 +662,7 @@ export default function App() {
             draft={measuring}
             unit={profile.unit}
             store={measureStore}
-            onDone={() =>
-              openPhotos({ participantId: measuring.participantId, sex: measuring.about?.sex ?? null, ageGroup: measuring.ageGroup }, true)
-            }
+            onDone={() => void openPhotos({ participantId: measuring.participantId }, true)}
             onBack={() => setView('practice-list')}
           />
         ) : undefined
@@ -676,18 +691,14 @@ export default function App() {
       }
       photos={
         photographing && profile && fieldDb ? (
-          <PhotoFlow
+          <ViewFlow
             key={photographing.participantId}
-            participant={photographing}
             env={{ ...cameraEnv, phoneModel: lastCheck?.phoneModel ?? null }}
             fromFinish={photographing.fromFinish}
-            save={async (slot, shot) => {
-              await savePhoto(fieldDb, { collectorId: profile.id, participantId: photographing.participantId, slot, phoneModel: lastCheck?.phoneModel ?? null }, shot)
-              bump()
-              sendAll(profile.id)
-            }}
-            finish={async () => {
-              await finishPhotos(fieldDb, profile.id, photographing.participantId)
+            saved={photographing.saved}
+            typedHeightCm={photographing.typedHeightCm}
+            save={async (shot) => {
+              await saveView(fieldDb, { collectorId: profile.id, participantId: photographing.participantId, phoneModel: lastCheck?.phoneModel ?? null }, shot)
               bump()
               sendAll(profile.id)
             }}
@@ -714,7 +725,7 @@ export default function App() {
               weightOk: r.weightOk === true,
             })
           }
-          onPhotos={(r) => openPhotos({ participantId: r.id, sex: r.sex ?? null, ageGroup: r.ageGroup }, false)}
+          onPhotos={(r) => void openPhotos({ participantId: r.id }, false)}
         />
       }
       admin={
