@@ -47,6 +47,9 @@ const check = (who: string, over: Record<string, unknown> = {}) => {
 
 beforeEach(async () => {
   db = await createDb()
+  // These are the main app's rules for under-18s, still in the database. Set 2 refuses new
+  // under-18 participants (F9b, tested in f9b.test.ts), so that one check is off here.
+  await db.exec(`alter table public.participants disable trigger participants_set2_adults_only`)
   await seed(
     db,
     `insert into auth.users (id) values ('${A}'), ('${B}'), ('${P}'), ('${ADMIN}');

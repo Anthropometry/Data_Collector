@@ -296,3 +296,89 @@ describe('F6: photos only after measurements', () => {
     expect((await upload(`/api/signatures/${PID}/participant`, PNG, 'image/png')).status).toBe(201)
   })
 })
+
+describe('F9 views: mask and face-hidden photo uploads', () => {
+  const mask = (view = 'front') => `/api/views/${PID}/${view}/mask`
+  const photo = (view = 'front') => `/api/views/${PID}/${view}/photo`
+
+  it('ALLOW: mask PNG and photo JPEG for each view, stored as <view>_mask.png and <view>_photo.jpg', async () => {
+    for (const view of ['front', 'side', 'back']) {
+      const m = await upload(mask(view), PNG, 'image/png')
+      expect(m.status).toBe(201)
+      expect(await m.json()).toEqual({ key: `${PID}/${view}_mask.png` })
+      const p = await upload(photo(view), JPEG, 'image/jpeg')
+      expect(p.status).toBe(201)
+      expect(await p.json()).toEqual({ key: `${PID}/${view}_photo.jpg` })
+    }
+    expect(photos.put).toHaveBeenCalledTimes(6)
+    expect(signatures.put).not.toHaveBeenCalled()
+  })
+
+  it('ALLOW: practice participants go under practice/ (cleared at Gate B)', async () => {
+    practiceIds.add(PID)
+    const res = await upload(mask('side'), PNG, 'image/png')
+    expect(await res.json()).toEqual({ key: `practice/${PID}/side_mask.png` })
+  })
+
+  it('DENY: no login or a forged token', async () => {
+    expect((await upload(mask(), PNG, 'image/png', null)).status).toBe(401)
+    expect((await upload(photo(), JPEG, 'image/jpeg', 'forged')).status).toBe(401)
+    expect(photos.put).not.toHaveBeenCalled()
+  })
+
+  it("DENY: another collector's participant", async () => {
+    owners = { [PID]: OTHER }
+    expect((await upload(mask(), PNG, 'image/png')).status).toBe(403)
+    expect((await upload(photo(), JPEG, 'image/jpeg')).status).toBe(403)
+    expect(photos.put).not.toHaveBeenCalled()
+  })
+
+  it('DENY: wrong file type for mask or photo, by header or by the file itself', async () => {
+    expect((await upload(mask(), JPEG, 'image/jpeg')).status).toBe(415)
+    expect((await upload(mask(), JPEG, 'image/png')).status).toBe(415)
+    expect((await upload(photo(), PNG, 'image/png')).status).toBe(415)
+    expect((await upload(photo(), PNG, 'image/jpeg')).status).toBe(415)
+    expect(photos.put).not.toHaveBeenCalled()
+  })
+
+  it('DENY: a mask over 1 MB or a photo over 4 MB; an empty file', async () => {
+    const bigPng = new Uint8Array(1024 * 1024 + 1)
+    bigPng.set(PNG)
+    expect((await upload(mask(), bigPng, 'image/png')).status).toBe(413)
+    const bigJpeg = new Uint8Array(4 * 1024 * 1024 + 1)
+    bigJpeg.set(JPEG)
+    expect((await upload(photo(), bigJpeg, 'image/jpeg')).status).toBe(413)
+    expect((await upload(mask(), new Uint8Array(), 'image/png')).status).toBe(400)
+    expect(photos.put).not.toHaveBeenCalled()
+  })
+
+  it('DENY: a fourth view name, another file part, a bad participant id', async () => {
+    expect((await upload(`/api/views/${PID}/top/mask`, PNG, 'image/png')).status).toBe(404)
+    expect((await upload(`/api/views/${PID}/front/raw`, JPEG, 'image/jpeg')).status).toBe(404)
+    expect((await upload(`/api/views/not-a-uuid/front/mask`, PNG, 'image/png')).status).toBe(404)
+    expect(photos.put).not.toHaveBeenCalled()
+  })
+
+  it('DENY: before the measurements are finished (and so before consent)', async () => {
+    measuredIds = new Set()
+    expect((await upload(mask(), PNG, 'image/png')).status).toBe(409)
+    expect(photos.put).not.toHaveBeenCalled()
+  })
+
+  it('DENY: no read route: GET or DELETE of a mask or photo is refused', async () => {
+    for (const method of ['GET', 'DELETE', 'POST']) {
+      const res = await call(mask(), { method, headers: { authorization: `Bearer ${VALID_TOKEN}` } })
+      expect(res.status).toBe(405)
+    }
+    expect((await call(`/api/views/${PID}/front`, { method: 'GET' })).status).toBe(404)
+  })
+
+  it('a practice delete also removes the views files', async () => {
+    practiceIds.add(PID)
+    photos = fakeBucket([`practice/${PID}/front_mask.png`, `practice/${PID}/front_photo.jpg`, `practice/${PID}/back_mask.png`])
+    env.PHOTOS = photos as unknown as R2Bucket
+    const res = await call(`/api/practice/${PID}`, { method: 'DELETE', headers: { authorization: `Bearer ${VALID_TOKEN}` } })
+    expect(res.status).toBe(200)
+    expect(photos.store.size).toBe(0)
+  })
+})
