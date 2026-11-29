@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "anthro-collect",
+  "name": "data-collector",
   "main": "worker/index.ts",
   "compatibility_date": "2026-10-01",
   "observability": { "enabled": true },
@@ -11,15 +11,15 @@
     "run_worker_first": ["/api/*"]
   },
   // Two private buckets. Create once with:
-  //   npx wrangler r2 bucket create anthro-collect-photos
-  //   npx wrangler r2 bucket create anthro-collect-signatures
+  //   npx wrangler r2 bucket create data-collector-photos
+  //   npx wrangler r2 bucket create data-collector-signatures
   "r2_buckets": [
-    { "binding": "PHOTOS", "bucket_name": "anthro-collect-photos" },
-    { "binding": "SIGNATURES", "bucket_name": "anthro-collect-signatures" }
+    { "binding": "PHOTOS", "bucket_name": "data-collector-photos" },
+    { "binding": "SIGNATURES", "bucket_name": "data-collector-signatures" }
   ],
   // Public values only (the publishable key is safe to ship). Never put the secret key here.
   "vars": {
-    "SUPABASE_URL": "https://vafxojfaylrlgupvahdo.supabase.co",
-    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_m63_dG7p7oOIpnPqXwJjNQ_pAZ_hMzl"
+    "SUPABASE_URL": "https://axnhevrcbdsaycvsaskt.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_eBXgaXurUk5MFJamSOP20A_dxAi2fUp"
   }
 }

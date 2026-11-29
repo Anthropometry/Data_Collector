@@ -4,7 +4,7 @@
 // Reads <data>/.env.admin (never in the repo, never in chat):
 //   SUPABASE_URL=...  SUPABASE_SECRET_KEY=...
 //   R2_ACCOUNT_ID=...  R2_ACCESS_KEY_ID=...  R2_SECRET_ACCESS_KEY=...  (a READ-ONLY R2 key)
-//   R2_PHOTOS_BUCKET=anthro-collect-photos   (optional)
+//   R2_PHOTOS_BUCKET=data-collector-photos   (optional)
 // Writes only inside the data folder, which must be outside this project and outside OneDrive.
 // Prints counts only: never names, ids or values. Claude Code never runs this against the real project.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -55,7 +55,7 @@ async function all<T>(table: string, columns: string): Promise<T[]> {
   }
 }
 
-const bucket = env.R2_PHOTOS_BUCKET || 'anthro-collect-photos'
+const bucket = env.R2_PHOTOS_BUCKET || 'data-collector-photos'
 const host = `${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`
 async function fetchImage(participantId: string, isPractice: boolean, slot: string): Promise<Uint8Array> {
   const path = `/${bucket}/${isPractice ? 'practice/' : ''}${participantId}/${slot}.jpg`
