@@ -30,6 +30,9 @@ export const viewColumns = (m: ViewMeta) => ({
   faces_detected: m.facesDetected,
   phone_model: m.phoneModel,
   taken_at: m.takenAt,
+  source: m.source ?? 'camera',
+  photo_taken_at: m.source === 'upload' ? (m.photoTakenAt ?? null) : null,
+  photo_date_source: m.source === 'upload' ? (m.photoDateSource ?? null) : null,
 })
 
 const TYPE = { mask: 'image/png', photo: 'image/jpeg' } as const

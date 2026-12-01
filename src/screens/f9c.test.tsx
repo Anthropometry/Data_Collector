@@ -65,6 +65,7 @@ function env(over: Partial<CameraEnv> = {}) {
     },
     grab: vi.fn(),
     grabView,
+    chooseView: vi.fn(),
     now: () => clock,
     phoneModel: null,
     ...over,

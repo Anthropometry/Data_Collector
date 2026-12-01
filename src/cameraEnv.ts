@@ -10,6 +10,7 @@ import { tiltFromGravity, tiltFromOrientation, type Tilt } from './lib/level'
 import { checkFraming, type Framing, type Person } from './lib/pose'
 import { captureView, type SafeView } from './lib/set2/captureView'
 import type { ViewName } from './lib/set2/framing'
+import { browserPhotoEnv, viewFromPhoto, type ChosenFile } from './lib/set2/photoFile'
 import { supportsCameraTools } from './lib/phonecheck'
 import { loadCameraTools } from './cameraTools'
 
@@ -39,6 +40,11 @@ export interface CameraEnv {
   watchPeople: (video: HTMLVideoElement, zoom: () => number, cb: (people: Person[] | null) => void) => () => void
   /** F9: the frame now, made into a clean mask and a face-hidden photo (throws ViewRefused). */
   grabView: (video: HTMLVideoElement, zoom: number, view: ViewName) => Promise<SafeView>
+  /**
+   * F10: a photo chosen from the gallery, checked and made into a mask and a face-hidden photo the
+   * same way (throws PhotoRefused or ViewRefused). `consentAt`: when the participant's record started.
+   */
+  chooseView: (file: ChosenFile & Blob, view: ViewName, consentAt: string | null) => Promise<{ made: SafeView; photoDate: { at: string; source: 'file' | 'chosen' } }>
   now: () => number
   phoneModel: string | null
 }
@@ -120,6 +126,9 @@ export function browserCameraEnv(): CameraEnv {
     },
     async grabView(video, zoom, view) {
       return captureView(video, video.videoWidth, video.videoHeight, await loadCameraTools(), zoom, view)
+    },
+    async chooseView(file, view, consentAt) {
+      return viewFromPhoto(file, view, consentAt, await loadCameraTools(), browserPhotoEnv, Date.now())
     },
     async grab(video, zoom) {
       return capture(video, video.videoWidth, video.videoHeight, await loadCameraTools(), zoom)

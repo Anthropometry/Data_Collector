@@ -23,7 +23,8 @@ export interface ViewMeta {
   a4Side: A4Side | null
   pitch: number | null
   roll: number | null
-  zoom: number
+  /** Null for a photo from the gallery (F10). */
+  zoom: number | null
   tool: string
   toolVersion: string
   maskMeta: Record<string, unknown>
@@ -31,6 +32,11 @@ export interface ViewMeta {
   facesDetected: number
   phoneModel: string | null
   takenAt: string
+  /** F10: the in-app camera or the gallery (older rows lack it = camera). */
+  source?: 'camera' | 'upload'
+  /** F10, gallery only: the photo's date, and whether it was its own or the time it was chosen. */
+  photoTakenAt?: string | null
+  photoDateSource?: 'file' | 'chosen' | null
 }
 
 export interface QueuedView extends ViewMeta {
@@ -58,8 +64,11 @@ export interface ViewShot {
   made: SafeView
   pitch: number | null
   roll: number | null
-  zoom: number
+  /** Null for a photo from the gallery. */
+  zoom: number | null
   takenAt: string
+  /** F10, gallery only: the photo's date (its own, or the time it was chosen). */
+  photoDate?: { at: string; source: 'file' | 'chosen' } | null
   /** The two ends of the A4 sheet's front edge (photo pixels), or none for "No A4 sheet". */
   a4Points: Pt[]
   a4Side: A4Side
@@ -72,6 +81,8 @@ export async function saveView(db: FieldDb, who: { collectorId: string; particip
   if (!isSafeView(shot.made)) throw new Error('not_safe_view')
   if (shot.a4Points.length !== 0 && shot.a4Points.length !== 2) throw new Error('a4_points')
   const v = shot.made
+  const upload = v.source === 'upload'
+  if (upload && !shot.photoDate) throw new Error('photo_date')
   const row: QueuedView = {
     key: `${who.participantId}:${v.view}`,
     collectorId: who.collectorId,
@@ -90,7 +101,7 @@ export async function saveView(db: FieldDb, who: { collectorId: string; particip
     a4Side: shot.a4Points.length === 2 ? shot.a4Side : null,
     pitch: round1(shot.pitch),
     roll: round1(shot.roll),
-    zoom: Math.round(Math.min(4, Math.max(1, shot.zoom)) * 10) / 10,
+    zoom: upload || shot.zoom === null ? null : Math.round(Math.min(4, Math.max(1, shot.zoom)) * 10) / 10,
     tool: v.tool,
     toolVersion: v.toolVersion,
     maskMeta: JSON.parse(JSON.stringify(v.maskMeta)) as Record<string, unknown>,
@@ -98,6 +109,9 @@ export async function saveView(db: FieldDb, who: { collectorId: string; particip
     facesDetected: v.facesDetected,
     phoneModel: who.phoneModel ? who.phoneModel.slice(0, 80) : null,
     takenAt: shot.takenAt,
+    source: upload ? 'upload' : 'camera',
+    photoTakenAt: upload ? shot.photoDate!.at : null,
+    photoDateSource: upload ? shot.photoDate!.source : null,
   }
   await db.views.put(row)
 }
@@ -125,6 +139,9 @@ const meta = (r: QueuedView): ViewMeta => ({
   facesDetected: r.facesDetected,
   phoneModel: r.phoneModel,
   takenAt: r.takenAt,
+  source: r.source ?? 'camera',
+  photoTakenAt: r.photoTakenAt ?? null,
+  photoDateSource: r.photoDateSource ?? null,
 })
 
 /** Marks a step done only if the view wasn't retaken meanwhile (same takenAt). */

@@ -14,10 +14,12 @@ export const CAMERA_FILES = [
   '/mediapipe/vision_wasm_internal.wasm',
   '/models/blaze_face_short_range.tflite',
   '/models/pose_landmarker_lite.task',
+  // F10: turns iPhone HEIC photos chosen from the gallery into JPEG (heic2any, MIT; Ryan, 29 Nov).
+  '/mediapipe/heic2any.min.js',
 ] as const
 
 /** Shown while downloading (one time). */
-export const CAMERA_DOWNLOAD_MB = 18
+export const CAMERA_DOWNLOAD_MB = 19
 
 export interface CacheLike {
   match: (url: string) => Promise<unknown>

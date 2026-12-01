@@ -11,12 +11,15 @@
  * 5. Only then are files made: the mask PNG and the face-hidden JPEG (fresh from the canvas, no EXIF).
  * 6. Every canvas is emptied. The unblurred frame is never written, stored or sent.
  * The result is registered; the view queue accepts nothing else. Fail closed on any tool error.
+ * F10: a photo chosen from the gallery goes through this same path (`upload`): the whole photo is
+ * used, and the BodyM checks the camera gets from its live view run here (uploadChecks.ts).
  */
 import { frameRect, clampBox, type Box } from '../blur'
 import { facesEverywhere, toJpeg, type CameraTools } from '../capture'
 import { headBox, type Person } from '../pose'
 import { fillFace, NoFaceArea } from './faceFill'
-import { bodyPoints, bodySpan, tallest, type ViewName } from './framing'
+import { bodyPoints, bodySpan, checkBands, tallest, type ViewName } from './framing'
+import { SHARP_MIN, sharpness, upright, wrongView } from './uploadChecks'
 import { armsApart, binarize, cleanMask, guidedFilter, maskToRgba, resizeSoft, toGrey, topBottom, type MaskProblem } from './mask'
 
 /** The cutting-out tool now (the agreed fallback, spec): MediaPipe pose, crop then segment, guided edge. */
@@ -36,17 +39,44 @@ export interface SafeView {
   readonly headOutlineOk: boolean
   readonly tool: string
   readonly toolVersion: string
-  readonly maskMeta: Readonly<{ crop: [number, number, number, number]; frame: [number, number]; ms: { pose: number; mask: number; face: number } }>
+  /** F10: the in-app camera, or a photo chosen from the gallery. */
+  readonly source: 'camera' | 'upload'
+  readonly maskMeta: Readonly<{ crop: [number, number, number, number]; frame: [number, number]; ms: { pose: number; mask: number; face: number }; sharpness?: number }>
 }
 
-export type ViewRefusal = 'no_tools' | 'tools_failed' | 'no_person' | 'other_people' | MaskProblem | 'arms_touching' | 'no_head'
+/** F10: a photo from the gallery (whole photo, extra checks). */
+export interface CaptureOptions {
+  upload?: boolean
+}
+
+export type ViewRefusal =
+  | 'no_tools'
+  | 'tools_failed'
+  | 'no_person'
+  | 'other_people'
+  | MaskProblem
+  | 'arms_touching'
+  | 'no_head'
+  // F10, photos from the gallery only:
+  | 'bands'
+  | 'too_small_person'
+  | 'landscape'
+  | 'not_upright'
+  | 'wrong_view'
+  | 'blurred'
 
 export class ViewRefused extends Error {
-  constructor(readonly reason: ViewRefusal) {
+  constructor(
+    readonly reason: ViewRefusal,
+    /** wrong_view: the view the photo looks like. */
+    readonly looksLike?: ViewName,
+  ) {
     super(`view_refused:${reason}`)
     this.name = 'ViewRefused'
   }
 }
+
+const VIEW_WORD: Record<ViewName, string> = { front: 'front', side: 'side', back: 'back' }
 
 const minted = new WeakSet<object>()
 /** True only for views made by captureView (face filled, mask clean). */
@@ -54,7 +84,7 @@ export function isSafeView(v: unknown): v is SafeView {
   return typeof v === 'object' && v !== null && minted.has(v)
 }
 
-export function refusalText(r: ViewRefusal): string {
+export function refusalText(r: ViewRefusal, ctx: { view?: ViewName; looksLike?: ViewName } = {}): string {
   switch (r) {
     case 'no_tools':
     case 'tools_failed':
@@ -71,6 +101,19 @@ export function refusalText(r: ViewRefusal): string {
       return 'Ask the person to hold the arms a little away from the body, then take again.'
     case 'no_head':
       return 'Couldn’t find the head; take again.'
+    case 'bands':
+      return 'The whole body must show, with space above the head and below the feet.'
+    case 'too_small_person':
+      return 'The person is too small in the photo. Take it closer, with the whole body still in.'
+    case 'landscape':
+    case 'not_upright':
+      return 'Hold the phone upright for the photo, with the person standing straight.'
+    case 'wrong_view':
+      return ctx.looksLike && ctx.view
+        ? `This looks like a ${VIEW_WORD[ctx.looksLike]} photo. Choose the ${VIEW_WORD[ctx.view]} photo.`
+        : 'This is not the right view. Choose the photo that matches the drawing.'
+    case 'blurred':
+      return 'The photo is blurred. Choose another, or take it again holding the phone still.'
   }
 }
 
@@ -110,9 +153,12 @@ export async function captureView(
   zoom: number,
   view: ViewName,
   clock: () => number = () => performance.now(),
+  opts: CaptureOptions = {},
 ): Promise<SafeView> {
   if (!tools) throw new ViewRefused('no_tools')
-  const f = frameRect(sourceWidth, sourceHeight, zoom)
+  const upload = opts.upload === true
+  // The camera keeps its centred 3:4 area as on screen; a gallery photo is used whole.
+  const f = upload ? { x: 0, y: 0, w: sourceWidth, h: sourceHeight } : frameRect(sourceWidth, sourceHeight, zoom)
   const scale = Math.min(1, MAX_SIDE / Math.max(f.w, f.h))
   const width = Math.round(f.w * scale)
   const height = Math.round(f.h * scale)
@@ -134,6 +180,17 @@ export async function captureView(
     const main = tallest(people)
     const span = main && bodySpan(main)
     if (!main || !span) throw new ViewRefused('no_person')
+    if (upload) {
+      // The camera's live checks, here on the still photo.
+      if (height <= width) throw new ViewRefused('landscape')
+      const band = checkBands(people)
+      if (band === 'head_band' || band === 'feet_band') throw new ViewRefused('bands')
+      if (band === 'side_edge') throw new ViewRefused('edge')
+      if (band === 'too_small') throw new ViewRefused('too_small_person')
+      if (upright(main, width, height) === false) throw new ViewRefused('not_upright')
+      const looks = wrongView(view, main, width, height, 0)
+      if (looks) throw new ViewRefused('wrong_view', looks)
+    }
     const t1 = clock()
 
     // 3. Crop around the person (with a margin), then segment that crop only.
@@ -168,6 +225,8 @@ export async function captureView(
     const r = Math.max(2, Math.round(crop.h / 250))
     const refined = guidedFilter(grey, up, crop.w, crop.h, r, 1e-3)
     const cropBin = binarize(refined)
+    const sharp = upload ? sharpness(grey, crop.w, crop.h, cropBin) : undefined
+    if (sharp !== undefined && sharp < SHARP_MIN) throw new ViewRefused('blurred')
     const full = new Uint8Array(width * height)
     for (let y = 0; y < crop.h; y++) full.set(cropBin.subarray(y * crop.w, (y + 1) * crop.w), (crop.y + y) * width + crop.x)
     const cleaned = cleanMask(full, width, height)
@@ -190,6 +249,10 @@ export async function captureView(
       faces = await facesEverywhere(frame.c, tools.faces)
     } catch {
       throw new ViewRefused('tools_failed')
+    }
+    if (upload) {
+      const looks = wrongView(view, main, width, height, faces.length)
+      if (looks) throw new ViewRefused('wrong_view', looks)
     }
     const img = frame.ctx.getImageData(0, 0, width, height)
     let fill
@@ -231,10 +294,12 @@ export async function captureView(
       headOutlineOk: fill.headOutlineOk,
       tool: MASK_TOOL,
       toolVersion: MASK_TOOL_VERSION,
+      source: upload ? 'upload' : 'camera',
       maskMeta: Object.freeze({
         crop: [crop.x, crop.y, crop.w, crop.h] as [number, number, number, number],
         frame: [width, height] as [number, number],
         ms: { pose: Math.round(t1 - t0), mask: Math.round(t2 - t1), face: Math.round(t3 - t2) },
+        ...(sharp !== undefined ? { sharpness: Math.round(sharp * 1e7) / 1e7 } : {}),
       }),
     })
     minted.add(result)

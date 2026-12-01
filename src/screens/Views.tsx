@@ -6,6 +6,8 @@
  * The collector only ever sees the face-hidden photo and the mask (made inside env.grabView).
  * Review: photo and mask side by side, two ends of the A4 edge tapped (or No A4 sheet), body and
  * arms questions, then Use or Retake.
+ * F10: Choose from gallery, per view: a photo the collector took during this visit, checked on the
+ * phone against the BodyM standard and made into the same mask and face-hidden photo.
  */
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Button, Choice, ErrorText, ModeBanner, Page, Title } from '../components/ui'
@@ -18,6 +20,7 @@ import type { Tilt } from '../lib/level'
 import type { Person } from '../lib/pose'
 import { A4_SIDE_FOR_VIEW, heightDiffers, heightFromA4, tapToPhoto, type Pt } from '../lib/set2/a4'
 import { refusalText, ViewRefused, type SafeView } from '../lib/set2/captureView'
+import { photoRefusalText, PhotoRefused } from '../lib/set2/photoFile'
 import { browserCue, type Cue } from '../lib/set2/cue'
 import { armsAway, BAND, checkBands, createShutter, liveHint, movement, STILL_SHARE, tallest, tiltLook, VIEWS, type LiveProblem, type ViewName } from '../lib/set2/framing'
 import type { ViewShot } from '../lib/viewQueue'
@@ -32,12 +35,14 @@ export interface ViewFlowProps {
   /** The typed height (cm) for the A4 cross-check; null when not measured. */
   typedHeightCm: number | null
   save: (shot: ViewShot) => Promise<void>
+  /** F10: when the participant's record was started (consent), for the gallery photo's date check. */
+  consentAt?: string | null
   onDone: () => void
   onLater: () => void
   cue?: Cue
 }
 
-type Step = 'ask' | 'setup' | 'camera' | 'review'
+type Step = 'ask' | 'setup' | 'camera' | 'gallery' | 'review'
 
 const TITLE: Record<ViewName, string> = { front: 'Front', side: 'Side', back: 'Back' }
 const POSE_TEXT: Record<ViewName, string> = {
@@ -46,9 +51,14 @@ const POSE_TEXT: Record<ViewName, string> = {
   back: 'Back to the camera, same stance as the front: arms a little away from the body, feet apart.',
 }
 
-const errorText = (e: unknown) => (e instanceof ViewRefused ? refusalText(e.reason) : 'The photo could not be made. Try again.')
+const errorText = (e: unknown, view?: ViewName) =>
+  e instanceof ViewRefused
+    ? refusalText(e.reason, { view, looksLike: e.looksLike })
+    : e instanceof PhotoRefused
+      ? photoRefusalText(e.reason)
+      : 'The photo could not be made. Try again.'
 
-export function ViewFlow({ env, fromFinish = false, saved = [], typedHeightCm, save, onDone, onLater, cue = browserCue }: ViewFlowProps) {
+export function ViewFlow({ env, fromFinish = false, saved = [], typedHeightCm, save, consentAt = null, onDone, onLater, cue = browserCue }: ViewFlowProps) {
   useScreenOn()
   const firstMissing = VIEWS.find((v) => !saved.includes(v)) ?? 'front'
   const [step, setStep] = useState<Step>(fromFinish ? 'ask' : 'setup')
@@ -69,7 +79,18 @@ export function ViewFlow({ env, fromFinish = false, saved = [], typedHeightCm, s
     setZoom(z)
   }
 
-  const [shot, setShot] = useState<{ made: SafeView; tilt: Tilt | null; zoom: number; takenAt: string; photoUrl: string; maskUrl: string } | null>(null)
+  const [shot, setShot] = useState<{
+    made: SafeView
+    tilt: Tilt | null
+    zoom: number | null
+    takenAt: string
+    photoUrl: string
+    maskUrl: string
+    photoDate?: { at: string; source: 'file' | 'chosen' }
+  } | null>(null)
+  /** F10: where the next view comes from (the collector can switch on any view). */
+  const [mode, setMode] = useState<'camera' | 'gallery'>('camera')
+  const fileInput = useRef<HTMLInputElement>(null)
   const [taps, setTaps] = useState<Pt[]>([])
   const [noA4, setNoA4] = useState(false)
   const [body, setBody] = useState<boolean | null>(null)
@@ -128,6 +149,28 @@ export function ViewFlow({ env, fromFinish = false, saved = [], typedHeightCm, s
     }
   }, [env, view, cue])
 
+  async function chooseFile(file: File | undefined) {
+    if (fileInput.current) fileInput.current.value = ''
+    if (!file) return
+    setBusy(true)
+    setError('')
+    try {
+      const { made, photoDate } = await env.chooseView(file, view, consentAt)
+      const photoUrl = URL.createObjectURL(new Blob([made.photo as BlobPart], { type: 'image/jpeg' }))
+      const maskUrl = URL.createObjectURL(new Blob([made.mask as BlobPart], { type: 'image/png' }))
+      setShot({ made, tilt: null, zoom: null, takenAt: new Date(env.now()).toISOString(), photoUrl, maskUrl, photoDate })
+      setTaps([])
+      setNoA4(false)
+      setBody(null)
+      setArmsOk(null)
+      setStep('review')
+    } catch (e) {
+      setError(errorText(e, view))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   // Tilt: shown, stored, never blocks.
   useEffect(() => {
     if (step !== 'camera') return
@@ -169,21 +212,43 @@ export function ViewFlow({ env, fromFinish = false, saved = [], typedHeightCm, s
     )
   }, [step, env, shoot, cue])
 
+  /** The camera tools (also used for gallery photos): downloaded once. */
+  async function toolsReady(): Promise<boolean> {
+    const ready = await env.prepare((done, total) => setGetting(done < total ? [done, total] : null))
+    setGetting(null)
+    if (ready === 'unsupported') {
+      setError('This phone can’t take study photos: its browser is too old for the face cover. Use another phone for the photos.')
+      return false
+    }
+    if (ready === 'no_signal') {
+      setError('The camera needs signal once to get ready. Try again when you have signal.')
+      return false
+    }
+    return true
+  }
+
+  async function openGallery() {
+    setError('')
+    setBusy(true)
+    try {
+      if (!(await toolsReady())) return
+      stop.current?.()
+      stop.current = null
+      setMode('gallery')
+      setStep('gallery')
+    } finally {
+      setGetting(null)
+      setBusy(false)
+    }
+  }
+
   async function openCamera() {
     void env.askMotion() // iPhone: inside the tap, before anything waits
     setError('')
     setBusy(true)
     try {
-      const ready = await env.prepare((done, total) => setGetting(done < total ? [done, total] : null))
-      setGetting(null)
-      if (ready === 'unsupported') {
-        setError('This phone can’t take study photos: its browser is too old for the face cover. Use another phone for the photos.')
-        return
-      }
-      if (ready === 'no_signal') {
-        setError('The camera needs signal once to get ready. Try again when you have signal.')
-        return
-      }
+      if (!(await toolsReady())) return
+      setMode('camera')
       if (!stop.current) stop.current = await env.start(video.current!)
       else await video.current?.play().catch(() => undefined)
       setStep('camera')
@@ -198,6 +263,7 @@ export function ViewFlow({ env, fromFinish = false, saved = [], typedHeightCm, s
   function backToCamera(message = '') {
     setShot(null)
     setError(message)
+    if (mode === 'gallery') return setStep('gallery')
     setStep('camera')
     void video.current?.play().catch(() => undefined)
   }
@@ -225,6 +291,7 @@ export function ViewFlow({ env, fromFinish = false, saved = [], typedHeightCm, s
         roll: shot.tilt?.roll ?? null,
         zoom: shot.zoom,
         takenAt: shot.takenAt,
+        photoDate: shot.photoDate ?? null,
         a4Points: noA4 ? [] : taps,
         a4Side: A4_SIDE_FOR_VIEW[view],
       })
@@ -294,8 +361,43 @@ export function ViewFlow({ env, fromFinish = false, saved = [], typedHeightCm, s
           <Button disabled={busy} onClick={() => void openCamera()}>
             {busy ? (getting ? 'Getting the camera ready…' : 'Opening the camera…') : 'Open the camera'}
           </Button>
+          <Button variant="secondary" disabled={busy} onClick={() => void openGallery()}>
+            Choose from gallery
+          </Button>
           <Button variant="secondary" onClick={onLater}>
             Back
+          </Button>
+        </>
+      )}
+
+      {step === 'gallery' && (
+        <>
+          <p className="text-sm font-semibold text-slate-600">
+            {TITLE[view]} · {VIEWS.indexOf(view) + 1} of 3 · from the gallery
+          </p>
+          <Title>{TITLE[view]} photo</Title>
+          <div className="flex justify-center rounded-xl bg-white p-2">
+            <BodyMPose view={view} size={160} />
+          </div>
+          <p>{POSE_TEXT[view]}</p>
+          <p className="rounded-lg bg-white p-3">Use photos you took of this participant during this visit.</p>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+            className="hidden"
+            aria-label={`${TITLE[view]} photo file`}
+            onChange={(e) => void chooseFile(e.currentTarget.files?.[0])}
+          />
+          <ErrorText>{error}</ErrorText>
+          <Button disabled={busy} onClick={() => fileInput.current?.click()}>
+            {busy ? 'Checking the photo…' : `Choose the ${TITLE[view].toLowerCase()} photo`}
+          </Button>
+          <Button variant="secondary" disabled={busy} onClick={() => void openCamera()}>
+            Use the camera instead
+          </Button>
+          <Button variant="secondary" onClick={onLater}>
+            Stop for now
           </Button>
         </>
       )}
@@ -346,6 +448,9 @@ export function ViewFlow({ env, fromFinish = false, saved = [], typedHeightCm, s
         <Button disabled={busy} onClick={() => void shoot()}>
           {busy ? 'Making the photo…' : 'Take now'}
         </Button>
+        <Button variant="secondary" disabled={busy} onClick={() => void openGallery()}>
+          Choose from gallery
+        </Button>
         <Button variant="secondary" onClick={onLater}>
           Stop for now
         </Button>
@@ -354,7 +459,7 @@ export function ViewFlow({ env, fromFinish = false, saved = [], typedHeightCm, s
       {step === 'review' && shot && (
         <>
           <p className="text-sm font-semibold text-slate-600">
-            {TITLE[view]} · check before keeping
+            {TITLE[view]} · check before keeping{shot.made.source === 'upload' ? ' · from the phone’s photos' : ''}
           </p>
           <div className="grid grid-cols-2 gap-2">
             <figure>
@@ -419,7 +524,7 @@ export function ViewFlow({ env, fromFinish = false, saved = [], typedHeightCm, s
             {busy ? 'Saving…' : VIEWS.indexOf(view) < 2 ? 'Use, next view' : 'Use, all three done'}
           </Button>
           <Button variant="secondary" onClick={() => backToCamera()}>
-            Retake
+            {mode === 'gallery' ? 'Choose another' : 'Retake'}
           </Button>
         </>
       )}
